@@ -1,0 +1,72 @@
+# Render Blueprint for the CHMSU Campus Hazard system backend.
+# New + > Blueprint > connect this repository. Secret values (sync: false) are entered in the Render dashboard.
+# The frontend is deployed separately on Vercel (see docs/DEPLOYMENT_GUIDE.md).
+services:
+  - type: web
+    name: chmsu-hazard-api
+    runtime: node
+    # Free instances sleep when idle (slow first request, delayed emails). Use a paid instance for production.
+    plan: starter
+    region: singapore
+    # Repo root is the build context because the project uses npm workspaces.
+    # --include=dev is REQUIRED: Render sets NODE_ENV=production during the build, which would otherwise skip the TypeScript compiler.
+    buildCommand: npm ci --include=dev --workspace server && npm run build --workspace server
+    startCommand: npm run start --workspace server
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # true = emails are sent by a loop inside this web service (simplest). Set false if you add the worker below.
+      - key: RUN_WORKER_IN_PROCESS
+        value: "true"
+      - key: EMAIL_PROVIDER
+        value: resend
+      - key: COOKIE_SECURE
+        value: "true"
+      # "none" for a Vercel site and an API on unrelated domains; use "lax" with same-site subdomains or proxy mode (see guide)
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: CLIENT_URL
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: BOOTSTRAP_ADMIN_EMAILS
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+
+  # OPTIONAL dedicated email worker (recommended for production so a web restart never pauses email delivery).
+  # To use it: uncomment, set RUN_WORKER_IN_PROCESS=false on the web service, and give it the same secrets.
+  # - type: worker
+  #   name: chmsu-hazard-worker
+  #   runtime: node
+  #   plan: starter
+  #   region: singapore
+  #   buildCommand: npm ci --include=dev --workspace server && npm run build --workspace server
+  #   startCommand: npm run start:worker --workspace server
+  #   envVars:
+  #     - { key: NODE_VERSION, value: "22" }
+  #     - { key: NODE_ENV, value: production }
+  #     - { key: EMAIL_PROVIDER, value: resend }
+  #     - { key: MONGODB_URI, sync: false }
+  #     - { key: JWT_SECRET, sync: false }
+  #     - { key: CLIENT_URL, sync: false }
+  #     - { key: GOOGLE_CLIENT_ID, sync: false }
+  #     - { key: RESEND_API_KEY, sync: false }
+  #     - { key: EMAIL_FROM, sync: false }
+  #     - { key: COOKIE_SECURE, value: "true" }

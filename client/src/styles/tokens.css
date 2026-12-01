@@ -1,0 +1,26 @@
+/* Central design tokens. Change colors/background here; Tailwind reads these variables (see tailwind.config.js).
+   Values are space-separated RGB channels so Tailwind opacity modifiers keep working. */
+:root {
+  /* CHMSU brand: green primary, blue and orange supporting accents */
+  --brand: 27 107 58;
+  --brand-dark: 20 82 48;
+  --brand-light: 56 142 88;
+  --brand-soft: 232 244 237;
+  --accent-blue: 29 95 168;
+  --accent-orange: 232 131 42;
+
+  --ink: 23 33 28;
+  --ink-muted: 82 98 89;
+
+  /* Severity indicators (used consistently for badges, charts, and hazard cards) */
+  --sev-low: 37 99 235;
+  --sev-moderate: 202 138 4;
+  --sev-high: 234 88 12;
+  --sev-critical: 220 38 38;
+
+  /* Campus photograph: replace the file in public/assets (or point this variable elsewhere) */
+  --campus-image: url('/assets/campus-background.png');
+  --campus-blur: 5px;
+  --campus-overlay: 20 82 48;
+  --campus-overlay-opacity: 0.68;
+}

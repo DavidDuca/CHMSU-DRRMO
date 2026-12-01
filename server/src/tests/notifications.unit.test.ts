@@ -1,0 +1,130 @@
+ 
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../app';
+import { User } from '../models/User';
+import { NOTIFICATION_TYPES } from '../config/constants';
+import { esc, renderEmail } from '../services/email/templates';
+import { buildNotification, ReportCtx } from '../services/notifications/content';
+import { ResendProvider, isPermanentResendError } from '../services/email/provider';
+import { computeBackoffMs } from '../jobs/notificationWorker';
+import { fakeUser, sessionCookie } from './helpers';
+
+const app = createApp();
+const ID = '507f1f77bcf86cd799439011';
+afterEach(() => vi.restoreAllMocks());
+
+const ctx: ReportCtx = {
+  id: '507f1f77bcf86cd799439012', referenceNumber: 'HZ-2026-000042', title: 'Loose <b>ceiling</b> panel', description: 'Panel hanging <script>alert(1)</script> over the aisle',
+  categoryName: 'Structural Damage', buildingName: 'Building One', floorName: '2nd Floor', roomName: 'Room 201', severity: 'high', safetyAdvisory: null, publishedAt: new Date('2026-11-28T02:30:00Z'), status: 'verified',
+};
+
+describe('email templates', () => {
+  it('escapes HTML in every user-controlled field', () => {
+    const b = buildNotification({ type: 'campus_hazard_alert', report: ctx, recipientName: '<img src=x onerror=1>' });
+    const { html } = renderEmail(b.content, b.subject);
+    expect(html).not.toContain('<script>');
+    expect(html).not.toContain('<img src=x');
+    expect(html).not.toContain('<b>ceiling</b>');
+    expect(html).toContain('&lt;script&gt;');
+    expect(esc(`"'<>&`)).toBe('&quot;&#39;&lt;&gt;&amp;');
+  });
+  it('only renders http(s) links', () => {
+    const { html } = renderEmail({ heading: 'x', intro: 'y', ctaUrl: 'javascript:alert(1)', ctaLabel: 'Click' }, 's');
+    expect(html).not.toContain('javascript:');
+    expect(html).not.toContain('Click');
+  });
+  it('campus alert contains every required element', () => {
+    const b = buildNotification({ type: 'campus_hazard_alert', report: ctx, recipientName: 'Ana' });
+    const { html, text } = renderEmail(b.content, b.subject);
+    for (const needle of ['CARLOS HILADO MEMORIAL STATE UNIVERSITY', 'HIGH SEVERITY', 'Structural Damage', 'Building One', '2nd Floor / Room 201', 'SAFETY ADVISORY', 'View hazard details', 'chmsu-logo.png', 'November 28, 2026']) {
+      expect(html).toContain(needle);
+    }
+    expect(b.link).toBe(`http://localhost:5173/student/hazards/${ctx.id}`);
+    expect(html).toContain(b.link);
+    expect(text).toContain('SAFETY ADVISORY');
+    expect(text).toContain(b.link);
+    expect(b.subject).toMatch(/High/);
+  });
+  it('formats times in the configured campus timezone (Asia/Manila is UTC+8)', () => {
+    const { html } = renderEmail(buildNotification({ type: 'campus_hazard_alert', report: ctx }).content, 's');
+    expect(html).toMatch(/10:30\s?(AM|am)/);
+  });
+  it('builds a notification for every non-account type that needs a report', () => {
+    for (const type of NOTIFICATION_TYPES.filter((t) => !t.startsWith('account_'))) {
+      const b = buildNotification({ type, report: ctx, reason: 'because', previousSeverity: 'low' });
+      expect(b.subject).toBeTruthy(); expect(b.title).toBeTruthy(); expect(b.message).toBeTruthy(); expect(b.link).toMatch(/^http/);
+    }
+    for (const type of ['account_approved', 'account_rejected'] as const) expect(buildNotification({ type }).content.heading).toBeTruthy();
+  });
+  it('rejection and info-request emails include the documented reason', () => {
+    expect(renderEmail(buildNotification({ type: 'report_rejected', report: ctx, reason: 'Duplicate report' }).content, 's').html).toContain('Duplicate report');
+    expect(renderEmail(buildNotification({ type: 'info_requested', report: ctx, reason: 'Add a closer photo' }).content, 's').html).toContain('Add a closer photo');
+  });
+});
+
+describe('retry backoff', () => {
+  it('grows exponentially, is capped, and is jittered within +/-10%', () => {
+    expect(computeBackoffMs(1, () => 0.5)).toBe(60_000);
+    expect(computeBackoffMs(2, () => 0.5)).toBe(120_000);
+    expect(computeBackoffMs(3, () => 0.5)).toBe(240_000);
+    expect(computeBackoffMs(30, () => 0.5)).toBe(6 * 60 * 60 * 1000);
+    expect(computeBackoffMs(1, () => 0)).toBe(54_000);
+    expect(computeBackoffMs(1, () => 1)).toBe(66_000);
+  });
+});
+
+describe('Resend provider error handling', () => {
+  const msg = (to: string) => ({ to, subject: 's', html: '<p>h</p>', text: 't' });
+  const make = (client: any) => { const p = new ResendProvider('re_test', 'CHMSU <no-reply@example.com>'); (p as any).client = client; return p; };
+
+  it('classifies permanent vs transient errors', () => {
+    for (const n of ['validation_error', 'invalid_parameter', 'invalid_from_address', 'missing_api_key']) expect(isPermanentResendError(n)).toBe(true);
+    for (const n of ['rate_limit_exceeded', 'internal_server_error', 'application_error', 'concurrent_idempotent_requests', undefined]) expect(isPermanentResendError(n as any)).toBe(false);
+  });
+  it('maps a successful send and a thrown network error', async () => {
+    const ok = make({ emails: { send: vi.fn().mockResolvedValue({ data: { id: 'abc' }, error: null }) } });
+    expect(await ok.send(msg('a@b.com'))).toEqual({ ok: true, id: 'abc' });
+    const down = make({ emails: { send: vi.fn().mockRejectedValue(new Error('ECONNRESET')) } });
+    expect(await down.send(msg('a@b.com'))).toMatchObject({ ok: false, permanent: false });
+  });
+  it('treats rate limiting as transient for the whole batch', async () => {
+    const p = make({ batch: { send: vi.fn().mockResolvedValue({ data: null, error: { name: 'rate_limit_exceeded', message: 'slow down' } }) }, emails: { send: vi.fn() } });
+    const out = await p.sendMany([msg('a@b.com'), msg('c@d.com')]);
+    expect(out.every((o) => !o.ok && !o.permanent)).toBe(true);
+  });
+  it('isolates a bad recipient by falling back to individual sends when a batch is rejected', async () => {
+    const send = vi.fn(async (e: any) => (e.to[0] === 'bad' ? { data: null, error: { name: 'validation_error', message: 'invalid' } } : { data: { id: `id-${e.to[0]}` }, error: null }));
+    const p = make({ batch: { send: vi.fn().mockResolvedValue({ data: null, error: { name: 'validation_error', message: 'invalid' } }) }, emails: { send } });
+    const out = await p.sendMany([msg('good1'), msg('bad'), msg('good2')]);
+    expect(out[0]).toEqual({ ok: true, id: 'id-good1' });
+    expect(out[1]).toMatchObject({ ok: false, permanent: true });
+    expect(out[2]).toEqual({ ok: true, id: 'id-good2' });
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+  it('sends the batch with a deterministic idempotency key and maps ids in order', async () => {
+    const batchSend = vi.fn().mockResolvedValue({ data: { data: [{ id: '1' }, { id: '2' }] }, error: null });
+    const p = make({ batch: { send: batchSend }, emails: { send: vi.fn() } });
+    const out = await p.sendMany([msg('a@b.com'), msg('c@d.com')]);
+    await p.sendMany([msg('a@b.com'), msg('c@d.com')]);
+    expect(out).toEqual([{ ok: true, id: '1' }, { ok: true, id: '2' }]);
+    expect(batchSend.mock.calls[0][1].idempotencyKey).toBe(batchSend.mock.calls[1][1].idempotencyKey);
+  });
+  it('requires an API key', () => { expect(() => new ResendProvider('')).toThrow(/RESEND_API_KEY/); });
+});
+
+describe('permissions on notification and analytics endpoints', () => {
+  const asUser = (o: Record<string, unknown> = {}) => vi.spyOn(User, 'findById').mockResolvedValue(fakeUser(o) as never);
+  it('require authentication', async () => {
+    expect((await request(app).get('/api/v1/notifications')).status).toBe(401);
+    expect((await request(app).get('/api/v1/analytics/overview')).status).toBe(401);
+  });
+  it('students cannot view analytics or delivery tracking, or retry deliveries', async () => {
+    asUser();
+    const c = { Cookie: sessionCookie(ID) };
+    for (const url of ['/api/v1/analytics/overview', '/api/v1/analytics/summary', '/api/v1/analytics/monthly', '/api/v1/drrmo/notifications', '/api/v1/drrmo/notifications/summary']) {
+      expect((await request(app).get(url).set(c)).status).toBe(403);
+    }
+    expect((await request(app).post('/api/v1/drrmo/notifications/retry-failed').set(c).set('X-Requested-With', 'XMLHttpRequest').send({})).status).toBe(403);
+  });
+});

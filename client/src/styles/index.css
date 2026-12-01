@@ -1,0 +1,38 @@
+@import './tokens.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-brand-dark font-sans text-ink antialiased; min-height: 100vh; }
+  :focus-visible { outline: 2px solid rgb(var(--accent-blue)); outline-offset: 2px; border-radius: 6px; }
+  ::selection { background: rgb(var(--brand) / 0.25); }
+}
+
+@layer components {
+  /* Photograph + translucent green overlay, behind everything */
+  .campus-bg { position: fixed; inset: 0; z-index: -2; background-image: var(--campus-image); background-size: cover; background-position: center; filter: blur(var(--campus-blur)); transform: scale(1.06); }
+  .campus-overlay { position: fixed; inset: 0; z-index: -1; background: rgb(var(--campus-overlay) / var(--campus-overlay-opacity)); }
+
+  /* iOS-inspired glass surfaces. Kept fairly opaque so text stays readable on top of the photo. */
+  .glass { @apply rounded-glass border border-white/60 bg-white/80 shadow-glass backdrop-blur-xl; }
+  .glass-strong { @apply rounded-glass border border-white/70 bg-white/90 shadow-glass backdrop-blur-xl; }
+  .glass-subtle { @apply rounded-2xl border border-white/50 bg-white/60 backdrop-blur-lg; }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass { background: rgb(255 255 255 / 0.95); }
+    .glass-subtle { background: rgb(255 255 255 / 0.9); }
+  }
+
+  .field { @apply w-full rounded-xl border border-ink/15 bg-white/90 px-3.5 py-2.5 text-sm text-ink shadow-sm placeholder:text-ink-muted/70 transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:cursor-not-allowed disabled:bg-ink/5 disabled:text-ink-muted; }
+  .field-error { @apply border-red-500 focus:border-red-500 focus:ring-red-500/25; }
+  .label { @apply mb-1.5 block text-sm font-medium text-ink; }
+
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-55; }
+  .btn-primary { @apply bg-brand text-white shadow-sm hover:bg-brand-dark; }
+  .btn-secondary { @apply border border-ink/15 bg-white/90 text-ink hover:bg-white; }
+  .btn-ghost { @apply text-ink-muted hover:bg-ink/5 hover:text-ink; }
+  .btn-danger { @apply bg-red-600 text-white hover:bg-red-700; }
+  .btn-accent { @apply bg-accent-orange text-white hover:brightness-95; }
+  .btn-sm { @apply rounded-lg px-3 py-1.5 text-xs; }
+}
