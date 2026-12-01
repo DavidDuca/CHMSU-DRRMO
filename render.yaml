@@ -6,7 +6,7 @@ services:
     name: chmsu-hazard-api
     runtime: node
     # Free instances sleep when idle (slow first request, delayed emails). Use a paid instance for production.
-    plan: starter
+    plan: free
     region: singapore
     # Repo root is the build context because the project uses npm workspaces.
     # --include=dev is REQUIRED: Render sets NODE_ENV=production during the build, which would otherwise skip the TypeScript compiler.
