@@ -1,5 +1,9 @@
 {
-  "rewrites": [{ "source": "/((?!assets/).*)", "destination": "/index.html" }],
+  "_comment": "OPTIONAL. Rename to vercel.json ONLY if your site and API are on unrelated default domains (*.vercel.app + *.onrender.com). Replace YOUR-API with your Render service host, set VITE_API_URL=/ and COOKIE_SAMESITE=lax on the API. See docs/DEPLOYMENT_GUIDE.md.",
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://YOUR-API.onrender.com/api/:path*" },
+    { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
