@@ -15,6 +15,14 @@ const userSchema = new Schema(
     verifiedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     accountStatus: { type: String, enum: ACCOUNT_STATUSES, default: 'active', index: true },
     lastLogin: { type: Date },
+    // Filled when an administrator deletes the account. The unique identifiers (email, Google id, Student ID) are
+    // released so the same person can register again as a brand-new pending account; this keeps a record of who it was.
+    deletedSnapshot: {
+      type: new Schema(
+        { fullName: String, email: String, studentId: String, role: String, deletedAt: Date, deletedBy: { type: Schema.Types.ObjectId, ref: 'User' } },
+        { _id: false },
+      ),
+    },
     // DRRMO/admin users may submit reports only if explicitly authorized (spec section 8)
     canSubmitReports: { type: Boolean, default: false },
   },

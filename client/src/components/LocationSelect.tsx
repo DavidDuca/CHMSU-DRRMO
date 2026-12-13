@@ -24,6 +24,7 @@ export function LocationSelect({ value, onChange, errors, required, filterMode, 
   const floors = useFloors(value.buildingId);
   const rooms = useRooms(value.floorId);
   const word = filterMode ? 'All' : 'Select';
+  const selectedBuilding = (buildings.data ?? []).find((b) => b.id === value.buildingId);
 
   const placeholder = (loading: boolean, parentChosen: boolean, noun: string, parent: string) =>
     loading ? `Loading ${noun}s…` : !parentChosen ? `Choose a ${parent} first` : `${word} ${noun}`;
@@ -31,7 +32,9 @@ export function LocationSelect({ value, onChange, errors, required, filterMode, 
   return (
     <div className={cn('grid gap-4 sm:grid-cols-3', className)}>
       <SelectInput label="Building" required={required} disabled={disabled || buildings.isLoading} value={value.buildingId} error={errors?.buildingId ?? (buildings.isError ? 'Could not load buildings' : undefined)}
-        placeholder={buildings.isLoading ? 'Loading buildings…' : `${word} building`} options={(buildings.data ?? []).map((b) => ({ value: b.id, label: b.name }))}
+        // The short code (e.g. "LSAB") is what the dropdown shows; the full name appears underneath once a building is chosen
+        hint={selectedBuilding?.code ? selectedBuilding.name : undefined}
+        placeholder={buildings.isLoading ? 'Loading buildings…' : `${word} building`} options={(buildings.data ?? []).map((b) => ({ value: b.id, label: b.code || b.name }))}
         onChange={(e) => onChange({ buildingId: e.target.value, floorId: '', roomId: '' })} />
       <SelectInput label="Floor" required={required} disabled={disabled || !value.buildingId || floors.isLoading} value={value.floorId} error={errors?.floorId ?? (floors.isError ? 'Could not load floors' : undefined)}
         hint={value.buildingId && floors.data?.length === 0 ? 'No floors available for this building' : undefined}

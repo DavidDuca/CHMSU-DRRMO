@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { FilterQuery } from 'mongoose';
 import { z } from 'zod';
 import { NOTIFICATION_STATUSES, NOTIFICATION_TYPES } from '../config/constants';
+import { env } from '../config/env';
 import { Notification, NotificationAttrs } from '../models/Notification';
 import { ApiError } from '../utils/ApiError';
 import { getPagination, ok, parse, requireObjectId } from '../utils/http';
@@ -87,6 +88,8 @@ export async function deliverySummary(_req: Request, res: Response) {
   const counts: Record<string, number> = { pending: 0, processing: 0, sent: 0, failed: 0, cancelled: 0 };
   for (const r of byStatus) counts[r._id] = r.count;
   return ok(res, {
+    // 'console' means emails are only written to the server log, never delivered
+    emailProvider: env.EMAIL_PROVIDER,
     counts,
     campaigns: campaigns.map((c: any) => ({ campaignId: c._id, type: c.type, reportId: c.reportId ? String(c.reportId) : null, createdAt: c.createdAt, total: c.total, sent: c.sent, failed: c.failed, pending: c.pending })),
   });

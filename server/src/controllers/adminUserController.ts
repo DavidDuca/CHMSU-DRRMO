@@ -15,6 +15,7 @@ import {
 import { logAudit } from '../services/audit';
 import { hasPermission } from '../services/auth/permissions';
 import { notifyAccountDecision } from '../services/notifications/service';
+import { deleteAccount } from '../services/accountService';
 
 async function activeAdminCountExcluding(userId: unknown) {
   return User.countDocuments({ role: 'admin', accountStatus: 'active', _id: { $ne: userId } });
@@ -49,6 +50,10 @@ export async function decideVerification(req: Request, res: Response) {
   if (!target) throw ApiError.notFound('User not found');
   if (target.role !== 'student') throw ApiError.unprocessable('Only student accounts require ID verification');
   if (!target.studentId) throw ApiError.unprocessable('This student has not submitted a Student ID yet');
+  if (target.accountStatus !== 'active') throw ApiError.unprocessable('This account is not active');
+  // Only a pending account can be decided. A declined student must submit their Student ID again (which makes them pending).
+  if (target.verificationStatus === 'verified') throw ApiError.unprocessable('This student is already approved');
+  if (target.verificationStatus === 'rejected') throw ApiError.unprocessable('This student was already declined. They can submit their Student ID again to be reviewed.');
 
   const { action, note } = parse(verificationDecisionSchema, req.body);
   target.verificationStatus = action === 'approve' ? 'verified' : 'rejected';
@@ -73,6 +78,7 @@ export async function changeRole(req: Request, res: Response) {
   const target = await User.findById(requireObjectId(req.params.id, 'user id'));
   if (!target) throw ApiError.notFound('User not found');
   if (String(target._id) === String(actor._id)) throw ApiError.forbidden('You cannot change your own role');
+  if (target.accountStatus === 'deleted') throw ApiError.unprocessable('This account was deleted');
 
   const { role, canSubmitReports } = parse(roleChangeSchema, req.body);
   if (target.role === 'admin' && role !== 'admin' && (await activeAdminCountExcluding(target._id)) < 1) {
@@ -107,6 +113,7 @@ export async function changeAccountStatus(req: Request, res: Response) {
   const target = await User.findById(requireObjectId(req.params.id, 'user id'));
   if (!target) throw ApiError.notFound('User not found');
   if (String(target._id) === String(actor._id)) throw ApiError.forbidden('You cannot change your own account status');
+  if (target.accountStatus === 'deleted') throw ApiError.unprocessable('This account was deleted');
 
   const { accountStatus } = parse(accountStatusSchema, req.body);
   if (
@@ -127,6 +134,21 @@ export async function changeAccountStatus(req: Request, res: Response) {
     summary: `Account ${previous} -> ${accountStatus} for ${target.email}`,
   });
   return ok(res, serializeUser(target));
+}
+
+export async function deleteUser(req: Request, res: Response) {
+  const actor = req.user!;
+  const target = await User.findById(requireObjectId(req.params.id, 'user id'));
+  if (!target) throw ApiError.notFound('User not found');
+  if (String(target._id) === String(actor._id)) throw ApiError.forbidden('You cannot delete your own account');
+  if (target.accountStatus === 'deleted') throw ApiError.conflict('This account is already deleted');
+  if (target.role === 'admin' && target.accountStatus === 'active' && (await activeAdminCountExcluding(target._id)) < 1) {
+    throw ApiError.unprocessable('Cannot delete the last active administrator');
+  }
+  const label = `${target.fullName} (${target.email}, ${target.role})`;
+  await deleteAccount(target, actor._id);
+  await logAudit(req, { action: 'user.deleted', entityType: 'User', entityId: String(target._id), summary: `Account deleted: ${label}` });
+  return ok(res, serializeUser((await User.findById(target._id))!));
 }
 
 /** Imports/updates the authorized roster and auto-verifies pending students that match it. */

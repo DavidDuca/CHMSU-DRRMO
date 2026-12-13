@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Settings2, Upload, UserCheck, X } from 'lucide-react';
+import { Check, Settings2, Trash2, Upload, UserCheck, X } from 'lucide-react';
 import { Card, SectionTitle } from '../../../components/Cards';
 import { Button } from '../../../components/Button';
 import { ConfirmDialog, Modal } from '../../../components/Modal';
 import { SelectInput, TextArea, TextInput } from '../../../components/Form';
 import { Alert, EmptyState, QueryBoundary } from '../../../components/Feedback';
 import { Pagination } from '../../../components/Pagination';
-import { VerificationBadge } from '../../../components/Badges';
+import { UserStatusBadge } from '../../../components/Badges';
 import { RemarksDialog } from '../ReportActions';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
@@ -15,19 +15,22 @@ import { useDebounce } from '../../../hooks/useDebounce';
 import { adminApi, AdminUser } from '../../../services/endpoints';
 import { toApiError } from '../../../services/api';
 import { parseRoster } from '../../../utils/roster';
+import { canDecide, canManage, statusFilterParams, USER_STATUS_LABEL, userStatus, UserStatusKey } from '../../../utils/userStatus';
 import { formatDate } from '../../../utils/format';
-import { cn } from '../../../utils/cn';
 import type { AccountStatus, Role } from '../../../types/api';
 
 const ROLE_LABEL: Record<Role, string> = { student: 'Student', drrmo: 'DRRMO Personnel', admin: 'System Administrator' };
-const STATUS_STYLE: Record<AccountStatus, string> = { active: 'bg-emerald-100 text-emerald-800', suspended: 'bg-red-100 text-red-700', deactivated: 'bg-slate-200 text-slate-700' };
+const STATUS_FILTER_OPTIONS = (Object.keys(USER_STATUS_LABEL) as UserStatusKey[]).map((k) => ({ value: k, label: USER_STATUS_LABEL[k] }));
 
 function ManageDialog({ user, onClose, onSaved }: { user: AdminUser | null; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
   const [role, setRole] = useState<Role | null>(null);
-  const [status, setStatus] = useState<AccountStatus | null>(null);
+  const [status, setStatus] = useState<Exclude<AccountStatus, 'deleted'> | null>(null);
   const [canSubmit, setCanSubmit] = useState<boolean | null>(null);
   const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const reset = () => { setRole(null); setStatus(null); setCanSubmit(null); setError(''); setConfirmDelete(false); };
   const save = useMutation({
     mutationFn: async () => {
       if (!user) return;
@@ -36,26 +39,44 @@ function ManageDialog({ user, onClose, onSaved }: { user: AdminUser | null; onCl
       if (newRole !== user.role || (newRole !== 'student' && newCan !== user.canSubmitReports)) await adminApi.changeRole(user.id, newRole, newRole === 'student' ? undefined : newCan);
       if (status && status !== user.accountStatus) await adminApi.changeStatus(user.id, status);
     },
-    onSuccess: () => { toast.success('User updated.'); setRole(null); setStatus(null); setCanSubmit(null); onSaved(); onClose(); },
+    onSuccess: () => { toast.success('User updated.'); reset(); onSaved(); onClose(); },
     onError: (e) => setError(toApiError(e).message),
+  });
+  const remove = useMutation({
+    mutationFn: () => adminApi.deleteUser(user!.id),
+    onSuccess: () => { toast.success('Account deleted. The same person can register again and will appear as Pending.'); reset(); onSaved(); onClose(); },
+    onError: (e) => { setConfirmDelete(false); setError(toApiError(e).message); },
   });
   if (!user) return null;
   const r = role ?? user.role;
+  const busy = save.isPending || remove.isPending;
+  const liveStatus = (user.accountStatus === 'deleted' ? 'active' : user.accountStatus) as Exclude<AccountStatus, 'deleted'>;
+
   return (
-    <Modal open onClose={() => !save.isPending && onClose()} title="Manage user" description={`${user.fullName} · ${user.email}`}
-      footer={<><Button variant="secondary" onClick={onClose} disabled={save.isPending}>Cancel</Button><Button onClick={() => { setError(''); save.mutate(); }} loading={save.isPending}>Save changes</Button></>}>
-      <div className="space-y-4">
-        <SelectInput label="Role" value={r} options={(Object.keys(ROLE_LABEL) as Role[]).map((k) => ({ value: k, label: ROLE_LABEL[k] }))} onChange={(e) => setRole(e.target.value as Role)} disabled={save.isPending} hint="Administrative roles are granted only here, by administrators." />
-        {r !== 'student' && (
-          <label className="flex items-start gap-3 rounded-xl bg-white/70 p-3 text-sm ring-1 ring-black/5">
-            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[rgb(var(--brand))]" checked={canSubmit ?? user.canSubmitReports} onChange={(e) => setCanSubmit(e.target.checked)} disabled={save.isPending} />
-            <span><strong className="block text-ink">Allowed to submit reports</strong><span className="text-ink-muted">Staff accounts can file hazard reports only when this is enabled.</span></span>
-          </label>
-        )}
-        <SelectInput label="Account status" value={status ?? user.accountStatus} options={(['active', 'suspended', 'deactivated'] as AccountStatus[]).map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) }))} onChange={(e) => setStatus(e.target.value as AccountStatus)} disabled={save.isPending} hint="Suspended and deactivated users cannot sign in or receive emails." />
-        {error && <Alert kind="error">{error}</Alert>}
-      </div>
-    </Modal>
+    <>
+      <Modal open onClose={() => !busy && onClose()} title="Manage user" description={`${user.fullName} · ${user.email}`}
+        footer={<><Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => { setError(''); save.mutate(); }} loading={save.isPending} disabled={remove.isPending}>Save changes</Button></>}>
+        <div className="space-y-4">
+          <SelectInput label="Role" value={r} options={(Object.keys(ROLE_LABEL) as Role[]).map((k) => ({ value: k, label: ROLE_LABEL[k] }))} onChange={(e) => setRole(e.target.value as Role)} disabled={busy} hint="Administrative roles are granted only here, by administrators." />
+          {r !== 'student' && (
+            <label className="flex items-start gap-3 rounded-xl bg-white/70 p-3 text-sm ring-1 ring-black/5">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[rgb(var(--brand))]" checked={canSubmit ?? user.canSubmitReports} onChange={(e) => setCanSubmit(e.target.checked)} disabled={busy} />
+              <span><strong className="block text-ink">Allowed to submit reports</strong><span className="text-ink-muted">Staff accounts can file hazard reports only when this is enabled.</span></span>
+            </label>
+          )}
+          <SelectInput label="Account status" value={status ?? liveStatus} options={(['active', 'suspended', 'deactivated'] as const).map((s) => ({ value: s, label: USER_STATUS_LABEL[s] }))} onChange={(e) => setStatus(e.target.value as Exclude<AccountStatus, 'deleted'>)} disabled={busy} hint="Suspended and deactivated users cannot sign in or receive emails." />
+          {error && <Alert kind="error">{error}</Alert>}
+
+          <div className="rounded-2xl border border-red-200 bg-red-50/70 p-4">
+            <h3 className="text-sm font-semibold text-red-900">Delete account</h3>
+            <p className="mt-1 text-xs leading-relaxed text-red-900/80">The account can no longer sign in and shows as <strong>Deleted</strong> in this list. If the same person signs in again with their Google account and registers the same Student ID, they start over as a new <strong>Pending</strong> account. Reports they filed are kept.</p>
+            <Button variant="danger" size="sm" className="mt-3" onClick={() => setConfirmDelete(true)} disabled={busy}><Trash2 className="h-3.5 w-3.5" aria-hidden /> Delete this account</Button>
+          </div>
+        </div>
+      </Modal>
+      <ConfirmDialog open={confirmDelete} onClose={() => setConfirmDelete(false)} onConfirm={() => remove.mutate()} loading={remove.isPending} variant="danger" confirmLabel="Delete account" title="Delete this account?"
+        message={<>Delete <strong>{user.fullName}</strong> ({user.email})? They will be signed out and unable to sign in until they register again.</>} />
+    </>
   );
 }
 
@@ -94,55 +115,60 @@ export default function UsersManager() {
   const isAdmin = !!me?.permissions.includes('user:manage');
   const [q, setQ] = useState('');
   const dq = useDebounce(q);
-  const [f, setF] = useState({ role: '', verificationStatus: '', accountStatus: '' });
+  const [f, setF] = useState({ role: '', status: '' });
   const [page, setPage] = useState(1);
   const [manage, setManage] = useState<AdminUser | null>(null);
   const [approve, setApprove] = useState<AdminUser | null>(null);
   const [reject, setReject] = useState<AdminUser | null>(null);
-  const params = { ...f, q: dq.trim(), page: String(page), limit: '12' };
+  const params = { role: f.role, ...statusFilterParams(f.status), q: dq.trim(), page: String(page), limit: '12' };
   const list = useQuery({ queryKey: ['admin-users', params], queryFn: () => adminApi.users(params), placeholderData: (p) => p });
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin-users'] });
   const decide = useMutation({
     mutationFn: ({ u, action, note }: { u: AdminUser; action: 'approve' | 'reject'; note?: string }) => adminApi.decideVerification(u.id, action, note),
     onSuccess: async (_d, v) => { toast.success(v.action === 'approve' ? 'Student approved and notified by email.' : 'Student declined and notified by email.'); setApprove(null); await refresh(); },
-    onError: (e) => { toast.error(toApiError(e).message); setApprove(null); },
+    onError: async (e) => { toast.error(toApiError(e).message); setApprove(null); await refresh(); },
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { setF((x) => ({ ...x, [k]: e.target.value })); setPage(1); };
-  const canDecide = (u: AdminUser) => u.role === 'student' && !!u.studentId && u.verificationStatus !== 'verified';
 
   return (
     <div className="space-y-5">
       <Card>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <TextInput label="Search" type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Name, email, or Student ID" wrapperClassName="lg:col-span-1" />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <TextInput label="Search" type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Name, email, or Student ID" />
           {isAdmin && <SelectInput label="Role" value={f.role} placeholder="All roles" options={(Object.keys(ROLE_LABEL) as Role[]).map((k) => ({ value: k, label: ROLE_LABEL[k] }))} onChange={set('role')} />}
-          <SelectInput label="Verification" value={f.verificationStatus} placeholder="Any" options={[{ value: 'pending', label: 'Pending' }, { value: 'verified', label: 'Verified' }, { value: 'rejected', label: 'Rejected' }]} onChange={set('verificationStatus')} />
-          <SelectInput label="Account status" value={f.accountStatus} placeholder="Any" options={['active', 'suspended', 'deactivated'].map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) }))} onChange={set('accountStatus')} />
+          <SelectInput label="Status" value={f.status} placeholder="All statuses" options={STATUS_FILTER_OPTIONS} onChange={set('status')} />
         </div>
-        {!isAdmin && <p className="mt-3 text-xs text-ink-muted">As DRRMO personnel you can review and approve student accounts. Roles and account status are managed by administrators.</p>}
+        {!isAdmin && <p className="mt-3 text-xs text-ink-muted">As DRRMO personnel you can review and approve student accounts. Roles, account status and deletion are managed by administrators.</p>}
       </Card>
 
       <QueryBoundary isLoading={list.isLoading} isError={list.isError} error={list.error} refetch={() => void list.refetch()} isEmpty={list.data?.items.length === 0} empty={<div className="glass"><EmptyState icon={<UserCheck className="h-6 w-6" />} title="No users match" description="Try a different search or filter." /></div>}>
         <div className="glass overflow-x-auto">
-          <table className="w-full min-w-[46rem] text-left text-sm">
-            <thead className="bg-ink/5 text-xs uppercase tracking-wide text-ink-muted"><tr>{['User', 'Student ID', 'Role', 'Verification', 'Status', 'Joined', ''].map((h) => <th key={h} scope="col" className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
+          <table className="w-full min-w-[42rem] text-left text-sm">
+            <thead className="bg-ink/5 text-xs uppercase tracking-wide text-ink-muted"><tr>{['User', 'Student ID', 'Role', 'Status', 'Joined', ''].map((h) => <th key={h} scope="col" className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-ink/10">
-              {list.data?.items.map((u) => (
-                <tr key={u.id} className="align-top">
-                  <td className="px-4 py-3"><p className="font-semibold text-ink">{u.fullName}</p><p className="text-xs text-ink-muted">{u.email}</p>{u.verificationNote && u.verificationStatus !== 'verified' && <p className="mt-0.5 max-w-xs text-xs text-amber-800">{u.verificationNote}</p>}</td>
-                  <td className="px-4 py-3 font-mono text-xs">{u.studentId ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs">{ROLE_LABEL[u.role]}</td>
-                  <td className="px-4 py-3"><VerificationBadge status={u.verificationStatus} /></td>
-                  <td className="px-4 py-3"><span className={cn('rounded-full px-2.5 py-1 text-xs font-semibold capitalize', STATUS_STYLE[u.accountStatus])}>{u.accountStatus}</span></td>
-                  <td className="whitespace-nowrap px-4 py-3 text-xs text-ink-muted">{formatDate(u.createdAt)}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap justify-end gap-1.5">
-                      {canDecide(u) && <><Button size="sm" onClick={() => setApprove(u)}><Check className="h-3.5 w-3.5" aria-hidden /> Approve</Button><Button size="sm" variant="secondary" onClick={() => setReject(u)}><X className="h-3.5 w-3.5" aria-hidden /> Decline</Button></>}
-                      {isAdmin && u.id !== me?.id && <Button size="sm" variant="secondary" onClick={() => setManage(u)} aria-label={`Manage ${u.fullName}`}><Settings2 className="h-3.5 w-3.5" aria-hidden /> Manage</Button>}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {list.data?.items.map((u) => {
+                const status = userStatus(u);
+                const deleted = status === 'deleted';
+                return (
+                  <tr key={u.id} className={deleted ? 'align-top opacity-70' : 'align-top'}>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-ink">{u.fullName}</p>
+                      <p className="text-xs text-ink-muted">{deleted ? `was ${u.deletedInfo?.email ?? 'unknown'}` : u.email}</p>
+                      {u.verificationNote && (status === 'pending' || status === 'declined') && <p className="mt-0.5 max-w-xs text-xs text-amber-800">{u.verificationNote}</p>}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs">{(deleted ? u.deletedInfo?.studentId : u.studentId) ?? '—'}</td>
+                    <td className="px-4 py-3 text-xs">{ROLE_LABEL[u.role]}</td>
+                    <td className="px-4 py-3"><UserStatusBadge status={status} /></td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-ink-muted">{formatDate(u.createdAt)}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        {canDecide(u) && <><Button size="sm" onClick={() => setApprove(u)}><Check className="h-3.5 w-3.5" aria-hidden /> Approve</Button><Button size="sm" variant="secondary" onClick={() => setReject(u)}><X className="h-3.5 w-3.5" aria-hidden /> Decline</Button></>}
+                        {isAdmin && canManage(u, me?.id) && <Button size="sm" variant="secondary" onClick={() => setManage(u)} aria-label={`Manage ${u.fullName}`}><Settings2 className="h-3.5 w-3.5" aria-hidden /> Manage</Button>}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

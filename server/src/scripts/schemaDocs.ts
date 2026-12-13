@@ -36,7 +36,7 @@ function rows(schema: mongoose.Schema, prefix = ''): string[] {
     if (!prefix && hasTimestamps && (name === 'createdAt' || name === 'updatedAt')) continue;
     const d = describe(name, st);
     out.push(`| \`${prefix}${name}\` | ${d.type} | ${d.notes.join('; ') || ''} |`);
-    if (st.schema) out.push(...rows(st.schema, `${prefix}${name}[].`));
+    if (st.schema) out.push(...rows(st.schema, `${prefix}${name}${st.$isMongooseDocumentArray ? '[]' : ''}.`));
   }
   return out;
 }

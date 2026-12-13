@@ -17,7 +17,7 @@ export default function LocationsManager() {
       <Alert kind="info">Students pick a Building, then a Floor, then a Room. Deactivate a location to hide it from new reports without losing old ones. The two seeded buildings use placeholder names: rename them to the real CHMSU buildings.</Alert>
       <div className="grid gap-4 lg:grid-cols-3">
         <CatalogList kind="buildings" noun="Building" title="Buildings" items={buildings.data as CatalogItem[] | undefined} isLoading={buildings.isLoading} isError={buildings.isError} error={buildings.error} refetch={() => void buildings.refetch()}
-          fields={[{ key: 'name', label: 'Building name', required: true, max: 150 }, { key: 'code', label: 'Short code (optional)', max: 20 }, { key: 'description', label: 'Description (optional)', max: 500 }]}
+          fields={[{ key: 'name', label: 'Building name', required: true, max: 150 }, { key: 'code', label: 'Short code, e.g. LSAB (shown in the report form dropdown)', max: 20 }, { key: 'description', label: 'Description (optional)', max: 500 }]}
           selectedId={buildingId} onSelect={(id) => { setBuildingId(id); setFloorId(''); }} onRemoved={(id) => { if (id === buildingId) { setBuildingId(''); setFloorId(''); } }} subtitle={(i) => (i.code as string | null) ?? undefined} />
         <CatalogList kind="floors" noun="Floor" title="Floors" items={floors.data as CatalogItem[] | undefined} isLoading={floors.isLoading} isError={floors.isError} error={floors.error} refetch={() => void floors.refetch()}
           fields={[{ key: 'name', label: 'Floor name', required: true, max: 100 }, { key: 'level', label: 'Level number (0 = ground, optional)', type: 'number' }]}

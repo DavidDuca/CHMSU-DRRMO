@@ -374,8 +374,15 @@ Collection: `users` · timestamps: `createdAt`, `updatedAt`
 | `verificationNote` | String | max 1000 chars |
 | `verifiedAt` | Date |  |
 | `verifiedBy` | ObjectId | ref → User |
-| `accountStatus` | String | one of: active, suspended, deactivated; default: "active" |
+| `accountStatus` | String | one of: active, suspended, deactivated, deleted; default: "active" |
 | `lastLogin` | Date |  |
+| `deletedSnapshot` | Embedded |  |
+| `deletedSnapshot.fullName` | String |  |
+| `deletedSnapshot.email` | String |  |
+| `deletedSnapshot.studentId` | String |  |
+| `deletedSnapshot.role` | String |  |
+| `deletedSnapshot.deletedAt` | Date |  |
+| `deletedSnapshot.deletedBy` | ObjectId | ref → User |
 | `canSubmitReports` | Boolean | default: false |
 
 **Indexes**

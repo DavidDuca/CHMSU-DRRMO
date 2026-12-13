@@ -96,7 +96,8 @@ export const adminApi = {
   users: (f: Filters) => paged<AdminUser>(http.get('/admin/users', { params: clean(f) })),
   decideVerification: (id: string, action: 'approve' | 'reject', note?: string) => data<User>(http.patch(`/admin/users/${id}/verification`, { action, note })),
   changeRole: (id: string, role: Role, canSubmitReports?: boolean) => data<User>(http.patch(`/admin/users/${id}/role`, { role, canSubmitReports })),
-  changeStatus: (id: string, accountStatus: AccountStatus) => data<User>(http.patch(`/admin/users/${id}/status`, { accountStatus })),
+  deleteUser: (id: string) => data<User>(http.delete(`/admin/users/${id}`)),
+  changeStatus: (id: string, accountStatus: Exclude<AccountStatus, 'deleted'>) => data<User>(http.patch(`/admin/users/${id}/status`, { accountStatus })),
   importRoster: (students: { studentId: string; email?: string; fullName?: string; program?: string }[]) =>
     data<{ received: number; upserted: number; modified: number; autoVerified: number }>(http.post('/admin/roster', { students })),
   auditLogs: (f: Filters) => paged<AuditEntry>(http.get('/admin/audit-logs', { params: clean(f) })),

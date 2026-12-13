@@ -7,6 +7,7 @@ import {
   changeAccountStatus,
   changeRole,
   decideVerification,
+  deleteUser,
   importRoster,
   listUsers,
 } from '../controllers/adminUserController';
@@ -18,6 +19,7 @@ router.use(requireAuth, requireApproved);
 router.get('/users', requirePermission('user:approve_students'), asyncHandler(listUsers));
 router.patch('/users/:id/verification', requirePermission('user:approve_students'), asyncHandler(decideVerification));
 router.patch('/users/:id/role', requirePermission('user:manage'), asyncHandler(changeRole));
+router.delete('/users/:id', requirePermission('user:manage'), asyncHandler(deleteUser));
 router.patch('/users/:id/status', requirePermission('user:manage'), asyncHandler(changeAccountStatus));
 router.post('/roster', requirePermission('user:manage'), asyncHandler(importRoster));
 

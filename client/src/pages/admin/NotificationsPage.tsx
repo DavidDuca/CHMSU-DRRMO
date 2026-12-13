@@ -8,6 +8,7 @@ import { Alert, EmptyState, QueryBoundary } from '../../components/Feedback';
 import { Pagination } from '../../components/Pagination';
 import { SelectInput } from '../../components/Form';
 import { NotificationList } from '../../components/NotificationList';
+import { EmailModeWarning } from '../../components/EmailModeWarning';
 import { useFilterParams } from '../../hooks/useFilterParams';
 import { useToast } from '../../context/ToastContext';
 import { staffApi } from '../../services/endpoints';
@@ -46,6 +47,7 @@ function Delivery() {
 
   return (
     <div className="space-y-5">
+      <EmailModeWarning />
       <QueryBoundary isLoading={summary.isLoading} isError={summary.isError} error={summary.error} refetch={() => void summary.refetch()}>
         {summary.data && c && (
           <>

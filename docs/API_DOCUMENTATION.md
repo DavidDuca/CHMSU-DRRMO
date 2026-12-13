@@ -237,7 +237,7 @@ All `…/drrmo/reports/:id/…` actions return the updated report as `{ "report"
 **Auth:** `report:view_all`. The email log, newest first. **Query:** `status` (`pending`, `processing`, `sent`, `failed`, `cancelled`), `type`, `campaignId`, `page`, `limit` (default 20). **Response:** `[{ id, type, subject, recipientEmail, status, attempts, maxAttempts, lastError, nextAttemptAt, sentAt, campaignId, reportId, createdAt }]` + `meta`.
 
 ### `GET /api/v1/drrmo/notifications/summary`
-**Auth:** `report:view_all`. **Response:** `{ "counts": { pending, processing, sent, failed, cancelled }, "campaigns": [{ campaignId, type, reportId, createdAt, total, sent, failed, pending }] }` (the 10 most recent campaigns).
+**Auth:** `report:view_all`. **Response:** `{ "emailProvider": "resend"|"console", "counts": { pending, processing, sent, failed, cancelled }, "campaigns": [{ campaignId, type, reportId, createdAt, total, sent, failed, pending }] }` (the 10 most recent campaigns). `emailProvider: "console"` means the server only writes emails to its log and **nothing is delivered**; the dashboard shows a warning banner in that case.
 
 ### `POST /api/v1/drrmo/notifications/retry-failed`
 **Auth:** `report:review`. Re-queues failed emails. **Body:** `{ "campaignId"?: string }` (all failed ones if omitted). **Response:** `{ "requeued": <count> }`
@@ -283,13 +283,16 @@ Everything below in one call: `{ summary, bySeverity, byCategory, byBuilding, by
 **Auth:** `user:approve_students`. **Query:** `q` (name, email, Student ID), `role`, `verificationStatus`, `accountStatus`, `page`, `limit` (default 15). DRRMO personnel only ever see student accounts. **Response:** `User[]` + `meta`.
 
 ### `PATCH /api/v1/admin/users/:id/verification`
-**Auth:** `user:approve_students`. **Body:** `{ "action": "approve"|"reject", "note"?: string }` (`note` ≥ 3 chars is required to reject). Only student accounts that have submitted a Student ID. The student is emailed.
+**Auth:** `user:approve_students`. **Body:** `{ "action": "approve"|"reject", "note"?: string }` (`note` ≥ 3 chars is required to reject). Only for an **active student account that is still pending** and has submitted a Student ID. The student is emailed. A student who is already approved **or already declined** cannot be decided again (`422`): a declined student becomes pending again by submitting their Student ID once more.
 
 ### `PATCH /api/v1/admin/users/:id/role`
 **Auth:** `user:manage` (administrators only). **Body:** `{ "role": "student"|"drrmo"|"admin", "canSubmitReports"?: boolean }`. Nobody can change their own role, and the last active administrator cannot be removed. **Errors:** `403` own role · `422` last admin.
 
 ### `PATCH /api/v1/admin/users/:id/status`
-**Auth:** `user:manage`. **Body:** `{ "accountStatus": "active"|"suspended"|"deactivated" }`. Cannot change your own status.
+**Auth:** `user:manage`. **Body:** `{ "accountStatus": "active"|"suspended"|"deactivated" }`. Cannot change your own status, and a deleted account cannot be changed (`422`). `deleted` is not accepted here: use `DELETE /admin/users/:id`.
+
+### `DELETE /api/v1/admin/users/:id`
+**Auth:** `user:manage` (administrators only). Deletes an account. It stays in the list with status **Deleted** (with the former email and Student ID kept for the record), can no longer sign in, and its queued emails are cancelled. The email, Google id and Student ID are **released**, so the same person can sign in again with the same Google account and register the same Student ID as a brand-new **pending** account. Hazard reports they filed are kept. For permanent removal of personal data use `npm run anonymize-user`. **Response:** the updated `User`. **Errors:** `403` your own account · `409` already deleted · `422` last active administrator.
 
 ### `POST /api/v1/admin/roster`
 **Auth:** `user:manage`. Imports or updates the authorized student roster (upsert by Student ID) and automatically verifies waiting students who match. **Body:** `{ "students": [{ "studentId", "email"?, "fullName"?, "program"? }] }` (1–5000 rows). **Response:** `{ received, upserted, modified, autoVerified }`
@@ -362,7 +365,7 @@ Deleting is blocked (`409`) when the record is referenced by reports (or, for bu
 
 ## Data shapes (reference)
 
-* **User:** `{ id, fullName, email, profileImage, studentId, role, verificationStatus, verificationNote, accountStatus, canSubmitReports, permissions[], lastLogin, createdAt }`
+* **User:** `{ id, fullName, email, profileImage, studentId, role, verificationStatus, verificationNote, accountStatus, canSubmitReports, permissions[], lastLogin, createdAt, deletedInfo }` where `accountStatus` is `active`, `suspended`, `deactivated` or `deleted`, and `deletedInfo` (`{ email, studentId, deletedAt }`) is only set for deleted accounts
 * **OwnerReport:** `{ id, referenceNumber, title, description, category, building, floor, room, severity, status, createdAt, updatedAt, submittedAt, photos[], photosPurged, reviewOutcome, reviewReason, publicationStatus, verifiedAt, resolvedAt, closedAt, responsibleUnit }`
 * **StaffReport:** OwnerReport plus `clientTimestamp, clientTimezone, reporter { id, fullName, email, studentId }, publishedAt, safetyAdvisory, underReviewAt, inProgressAt, assignedPersonnel, internalNotes`
 * **PublicHazard:** `{ id, referenceNumber, title, category, description, severity, building, floor, room, status, verifiedAt, publishedAt, updatedAt, safetyAdvisory }`

@@ -44,7 +44,7 @@ pip install selenium                      # once
 MONGOD_BIN=/path/to/mongod FIREFOX_BIN=/path/to/firefox GECKODRIVER_BIN=/path/to/geckodriver ./e2e/run.sh
 E2E_PROXY=1 ./e2e/run.sh                  # same-origin proxy mode (the Vercel-rewrite deployment shape)
 ```
-It prints `PASS`/`FAIL` per step and finishes with `24/24 end-to-end steps passed`. Screenshots (also failure screenshots) go to `/tmp/chmsu-e2e/shots` (`E2E_WORK` to change). Two things are replaced on purpose: **image storage** (photos are kept as data URIs) and **Google sign-in** (the harness creates ready-made sessions). The runner refuses to start if ports 4000, 5173 or the Mongo port are already in use, and stops everything it started when it ends.
+It prints `PASS`/`FAIL` per step and finishes with `27/27 end-to-end steps passed`. Screenshots (also failure screenshots) go to `/tmp/chmsu-e2e/shots` (`E2E_WORK` to change). Two things are replaced on purpose: **image storage** (photos are kept as data URIs) and **Google sign-in** (the harness creates ready-made sessions). The runner refuses to start if ports 4000, 5173 or the Mongo port are already in use, and stops everything it started when it ends.
 
 ## What the automated tests cannot prove (do these by hand after deploying)
 

@@ -2,7 +2,7 @@ import type { ReportStatus, Severity } from '../utils/constants';
 
 export type Role = 'student' | 'drrmo' | 'admin';
 export type VerificationStatus = 'pending' | 'verified' | 'rejected';
-export type AccountStatus = 'active' | 'suspended' | 'deactivated';
+export type AccountStatus = 'active' | 'suspended' | 'deactivated' | 'deleted';
 
 export interface User {
   id: string;
@@ -18,6 +18,8 @@ export interface User {
   permissions: string[];
   lastLogin: string | null;
   createdAt: string | null;
+  /** Only set for deleted accounts: who the account used to be (the email and Student ID are released for re-registration). */
+  deletedInfo?: { email: string | null; studentId: string | null; deletedAt: string | null } | null;
 }
 
 export interface PageMeta { page: number; limit: number; total: number; totalPages: number; unreadCount?: number }
@@ -128,6 +130,8 @@ export interface DeliveryItem {
   attempts: number; maxAttempts: number; lastError: string | null; nextAttemptAt: string; sentAt: string | null; campaignId: string | null; reportId: string | null; createdAt: string;
 }
 export interface DeliverySummary {
+  /** "console" means the server only logs emails: nothing is delivered. */
+  emailProvider: 'resend' | 'console';
   counts: Record<'pending' | 'processing' | 'sent' | 'failed' | 'cancelled', number>;
   campaigns: { campaignId: string; type: string; reportId: string | null; createdAt: string; total: number; sent: number; failed: number; pending: number }[];
 }

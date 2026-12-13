@@ -17,7 +17,8 @@ export const roleChangeSchema = z.object({
 });
 
 export const accountStatusSchema = z.object({
-  accountStatus: z.enum(ACCOUNT_STATUSES),
+  // 'deleted' is not settable here: use DELETE /admin/users/:id
+  accountStatus: z.enum(['active', 'suspended', 'deactivated']),
 });
 
 export const userListQuerySchema = z.object({

@@ -86,11 +86,11 @@ def _():
     choose('Hazard category', 'Electrical Hazard')
     fill('Description', 'Several wires are exposed beside the door frame and sparks were seen when the door was opened.')
     fl = field('Floor'); assert not fl.is_enabled(), 'floor must be disabled before a building is chosen'
-    choose('Building', 'Building 1 (Placeholder)'); choose('Floor', 'Ground Floor'); choose('Room', 'Room 101 (Placeholder)')
+    choose('Building', 'B1'); choose('Floor', 'Ground Floor'); choose('Room', 'Room 101 (Placeholder)')
     # changing the building resets floor and room
-    choose('Building', 'Building 2 (Placeholder)')
+    choose('Building', 'B2')
     assert Select(field('Floor')).first_selected_option.text.startswith('Select'), 'floor not reset'
-    choose('Building', 'Building 1 (Placeholder)'); choose('Floor', 'Ground Floor'); choose('Room', 'Room 101 (Placeholder)')
+    choose('Building', 'B1'); choose('Floor', 'Ground Floor'); choose('Room', 'Room 101 (Placeholder)')
     field('Photo evidence').send_keys(PHOTO(1) + '\n' + PHOTO(2))
     W().until(lambda x: len(d.find_elements(By.XPATH, "//ul[@aria-label='Selected photos']//img")) == 2)
     shot('05_submit_filled')
@@ -215,8 +215,39 @@ def _():
     login('ada', '/admin/settings?tab=locations'); xp("//ul//button[contains(.,'Building 1')]").click(); xp("//ul//button[contains(.,'Ground Floor')]").click()
     W().until(lambda x: 'Room 101' in body()); xp("//h3[normalize-space()='Rooms']/following::button[contains(.,'Add')][1]").click()
     fill('Room name', 'Server Room 9', DLG); confirm_dialog('Save'); has('Server Room 9')
-    login('ana', '/student/submit'); choose('Building', 'Building 1 (Placeholder)'); choose('Floor', 'Ground Floor')
+    login('ana', '/student/submit'); choose('Building', 'B1'); choose('Floor', 'Ground Floor')
     W().until(lambda x: 'Server Room 9' in [o.text for o in Select(field('Room')).options])
+
+@step('G5 users list: pending has Approve/Decline but no Manage; once declined it has NO buttons and reads Declined')
+def _():
+    login('ada', '/admin/settings?tab=users'); has('Fay Lim')
+    row = lambda n: d.find_element(By.XPATH, f"//tr[contains(.,'{n}')]")
+    labels = lambda n: [b.text.strip() for b in row(n).find_elements(By.TAG_NAME, 'button')]
+    before = labels('Fay Lim'); print('      pending buttons:', before)
+    assert any('Approve' in l for l in before) and any('Decline' in l for l in before), before
+    assert not any('Manage' in l for l in before), 'Manage must not appear for a pending account'
+    assert 'Pending' in row('Fay Lim').text
+    click(xp("//tr[contains(.,'Fay Lim')]//button[contains(.,'Decline')]")); dialog_text('ID photo does not match'); confirm_dialog('Decline')
+    W().until(lambda x: 'Declined' in row('Fay Lim').text)
+    after = labels('Fay Lim'); print('      declined buttons:', after)
+    assert after == [], f'a declined account must have no Approve/Decline/Manage buttons, found {after}'
+    shot('37_users_declined')
+
+@step('G6 admin deletes an account from Manage: it reads Deleted, keeps no buttons, and the email/ID are released')
+def _():
+    login('ada', '/admin/settings?tab=users'); has('Carla Mendoza')
+    row = lambda n: d.find_element(By.XPATH, f"//tr[contains(.,'{n}')]")
+    assert 'Active' in row('Carla Mendoza').text
+    click(xp("//tr[contains(.,'Carla Mendoza')]//button[contains(.,'Manage')]"))
+    press('Delete this account', DLG); has('Delete this account?')
+    press('Delete account')                      # the confirmation dialog
+    W().until(lambda x: 'Deleted' in row('Carla Mendoza').text)
+    r = row('Carla Mendoza')
+    assert not r.find_elements(By.TAG_NAME, 'button'), 'a deleted account must have no actions'
+    assert 'was carla.mendoza@example.com' in r.text, r.text
+    shot('38_users_deleted')
+    # the Status filter finds it
+    choose('Status', 'Deleted'); W().until(lambda x: 'Carla Mendoza' in body() and 'Alex' not in body())
 
 @step('G4 analytics page shows resolution time and filters')
 def _():
@@ -238,6 +269,24 @@ def _():
     goto('/student/submit'); has('Report a hazard'); shot('34_mobile_submit')
     login('dora', REF['staff_url'].replace(BASE, '')); has('Report details'); shot('35_mobile_admin_detail')
     goto('/admin/reports'); has(REF['ref']); shot('36_mobile_admin_list')
+    d.set_window_size(1280, 1000)
+
+@step('I2 phone sign-in: at 360, 390 and 393 px the card is centred on the screen (not pushed off the right) and the Google button fits inside it')
+def _():
+    stub = """window.google={accounts:{id:{initialize:function(){},renderButton:function(el,o){el.innerHTML='<div id="gsi-stub" style="width:'+o.width+'px;height:44px;border:1px solid #888;border-radius:22px;background:#fff;text-align:center;line-height:44px">Continue with Google</div>';}}}};history.pushState({},'','/');window.dispatchEvent(new PopStateEvent('popstate'));"""
+    for W in (360, 390, 393):
+        d.set_window_size(500, 900)       # headless Firefox cannot go below ~500px, so the page is narrowed to the phone width instead
+        d.delete_all_cookies(); d.get(BASE + '/login'); has('Campus Hazard Reporting')
+        d.execute_script("document.documentElement.style.width='%dpx';document.documentElement.style.overflow='visible';document.body.style.width='%dpx';" % (W, W))
+        d.execute_script(stub)
+        WebDriverWait(d, 10).until(lambda x: d.find_elements(By.ID, 'gsi-stub'))
+        m = d.execute_script("""const b=document.getElementById('gsi-stub').getBoundingClientRect();const s=document.querySelector('section[aria-labelledby=login-title]');const c=s.getBoundingClientRect();const cs=getComputedStyle(s);return {bl:b.left,br:b.right,cl:c.left,cr:c.right,il:c.left+parseFloat(cs.paddingLeft),ir:c.right-parseFloat(cs.paddingRight)};""")
+        left, right = m['cl'], W - m['cr']
+        print(f"      {W}px: card margins left {left:.0f} / right {right:.0f}; button {m['bl']:.0f}-{m['br']:.0f} inside card content {m['il']:.0f}-{m['ir']:.0f}")
+        assert right >= 0, f'at {W}px the card sticks out {-right:.0f}px past the right edge of the screen'
+        assert abs(left - right) <= 2, f'at {W}px the card is off-centre (left {left:.0f}px, right {right:.0f}px)'
+        assert m['bl'] >= m['il'] - 1 and m['br'] <= m['ir'] + 1, f'at {W}px the Google button sticks out of the card'
+        if W == 360: shot('39_mobile_login_360')
     d.set_window_size(1280, 1000)
 
 d.quit()

@@ -54,6 +54,20 @@ npm run anonymize-user --workspace server -- person@example.com --confirm   # ir
 ```
 Removes the person's name, email, Google id, profile picture, Student ID, notification history and roster entry, deactivates the account, and strips their email from the audit log. The hazard reports they filed stay as safety records (the reporter then reads "Deleted user"). If they sign in again with the same Google account, a brand-new account is created. See `DATA_PRIVACY.md`.
 
+## 3a. Account statuses (Settings → Users)
+
+Every account shows exactly one status:
+
+| Status | Meaning | Buttons shown |
+|---|---|---|
+| **Pending** | Signed in but not verified yet (a student who has submitted their Student ID can be approved or declined) | Approve, Decline (only if a Student ID was submitted) |
+| **Declined** | An administrator/DRRMO declined the Student ID. The student sees the reason and can submit the ID again, which makes them **Pending** again | none |
+| **Active** | Verified and allowed to sign in | Manage (administrators) |
+| **Suspended** / **Deactivated** | Verified but blocked from signing in and receiving email | Manage (to reactivate) |
+| **Deleted** | Removed by an administrator (Manage → Delete). Kept in the list as a record | none |
+
+**Deleting an account** (administrators only): the account can no longer sign in, shows as *Deleted* (with the former email and Student ID noted), and its queued emails are cancelled. Its email, Google account and Student ID are **released**: if the same person signs in again with the same Google account and registers the same Student ID they get a brand-new **Pending** account (or are verified automatically if a roster lists them). Hazard reports they filed are kept. Deletion is not erasure of personal data: for a data-protection request use `anonymize-user` (Section 3), which also clears the record kept on a deleted account.
+
 ## 4. Monitoring
 
 | What | How |

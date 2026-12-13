@@ -10,10 +10,10 @@
 | Type checking, server and client | no errors |
 | Dependency audit (all packages) | 0 vulnerabilities |
 | Production builds from a clean copy with the exact Render/Vercel commands | pass |
-| Server tests against a real MongoDB 7 | 131 pass (73 of them need no database and run in plain `npm test`) |
-| Client tests | 49 pass |
+| Server tests against a real MongoDB 7 | 141 pass (the ones that need no database run in plain `npm test`) |
+| Client tests | 66 pass |
 | Documentation guards (API routes, schema, env vars) | pass |
-| Browser end-to-end (real API + DB + worker + built site, desktop and mobile) | 24/24 steps in cross-origin mode and 24/24 in same-origin proxy mode |
+| Browser end-to-end (real API + DB + worker + built site, desktop and mobile) | 27/27 steps in cross-origin mode and 27/27 in same-origin proxy mode |
 | Local-run instructions in the README tested from a clean copy | pass |
 
 Not verifiable without your accounts: real Google sign-in, Cloudinary storage and Resend delivery (faked in tests), cookie behaviour between your real domains and large-photo uploads through a Vercel proxy.

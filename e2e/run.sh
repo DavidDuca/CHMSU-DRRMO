@@ -38,12 +38,12 @@ PIDS="$PIDS $!"
 cd "$ROOT/client" || exit 1
 if [ "${E2E_PROXY:-0}" = "1" ]; then
   echo "mode: same-origin proxy"
-  VITE_API_URL=/ npx vite build 2>&1 | grep -E "built in|rror"
+  VITE_API_URL=/ VITE_GOOGLE_CLIENT_ID=e2e.apps.googleusercontent.com npx vite build 2>&1 | grep -E "built in|rror"
   printf "export default { preview: { port: 5173, strictPort: true, proxy: { '/api': 'http://localhost:4000' } } };\n" > "$E2E_WORK/vite.proxy.config.mjs"
   npx vite preview --config "$E2E_WORK/vite.proxy.config.mjs" > "$E2E_WORK/web.log" 2>&1 &
 else
   echo "mode: cross-origin (CORS + cookies)"
-  VITE_API_URL=http://localhost:4000 npx vite build 2>&1 | grep -E "built in|rror"
+  VITE_API_URL=http://localhost:4000 VITE_GOOGLE_CLIENT_ID=e2e.apps.googleusercontent.com npx vite build 2>&1 | grep -E "built in|rror"
   npx vite preview --port 5173 --strictPort > "$E2E_WORK/web.log" 2>&1 &
 fi
 PIDS="$PIDS $!"

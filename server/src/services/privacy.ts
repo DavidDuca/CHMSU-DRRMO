@@ -14,7 +14,8 @@ export type AnonymizeResult = { ok: true; id: string; notificationsDeleted: numb
  */
 export async function anonymizeUser(rawEmail: string): Promise<AnonymizeResult> {
   const email = rawEmail.trim().toLowerCase();
-  const user = await User.findOne({ email });
+  // A deleted account no longer has its real email: it is found through the snapshot kept at deletion
+  const user = await User.findOne({ $or: [{ email }, { 'deletedSnapshot.email': email }] });
   if (!user) return { ok: false, reason: `No account found for ${email}.` };
   if (user.role === 'admin' && user.accountStatus === 'active') {
     const others = await User.countDocuments({ role: 'admin', accountStatus: 'active', _id: { $ne: user._id } });
@@ -22,13 +23,13 @@ export async function anonymizeUser(rawEmail: string): Promise<AnonymizeResult> 
   }
   const id = String(user._id);
   const placeholder = `deleted-${id}@anonymized.invalid`;
-  const studentId = user.studentId;
+  const studentId = user.studentId ?? user.deletedSnapshot?.studentId ?? undefined;
 
   await User.updateOne(
     { _id: user._id },
     {
-      $set: { fullName: 'Deleted user', email: placeholder, googleId: `deleted:${id}`, accountStatus: 'deactivated', canSubmitReports: false },
-      $unset: { profileImage: '', studentId: '', verificationNote: '' },
+      $set: { fullName: 'Deleted user', email: placeholder, googleId: `deleted:${id}`, accountStatus: user.accountStatus === 'deleted' ? 'deleted' : 'deactivated', canSubmitReports: false },
+      $unset: { profileImage: '', studentId: '', verificationNote: '', deletedSnapshot: '' },
     },
   );
   const notifications = await Notification.deleteMany({ recipientId: user._id });

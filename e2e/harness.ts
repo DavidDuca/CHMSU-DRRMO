@@ -29,6 +29,7 @@ async function main() {
   const ben = await mk('Ben Santos', 'student', { verificationStatus: 'pending' });
   let n = 2000;
   for (const name of ['Carla Mendoza', 'Dino Cruz', 'Ella Ramos']) await mk(name, 'student', { studentId: `2023-${n++}` });
+  await mk('Fay Lim', 'student', { studentId: '2023-9999', verificationStatus: 'pending' });
   const dora = await mk('Dora Villanueva', 'drrmo');
   const ada = await mk('Ada Lopez', 'admin');
 

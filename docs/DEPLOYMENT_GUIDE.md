@@ -62,6 +62,20 @@ You will test the credentials in Section 5.
 4. Choose the sender: `EMAIL_FROM="CHMSU DRRMO <noreply@mail.chmsu.edu.ph>"` (the address must be on the verified domain).
 5. Resend's default limit is 2 requests/second; the worker sends up to 100 emails per request, so a campus of ~10,000 students gets an alert within a few minutes. (Check Resend's plan limits for daily/monthly volume: a campus-wide alert sends one email per student.)
 
+### Turning email ON (and why it may look "not working")
+
+Emails are only **sent** when the server runs with `EMAIL_PROVIDER=resend`. In `console` mode (the local-development default, and the temporary setting used to get a first deployment running without a domain) the server **only writes each email to its log, and nothing is delivered**. The DRRMO dashboard and the Notifications page show an orange **"Emails are NOT being delivered"** banner while the server is in that mode.
+
+To turn it on:
+1. Resend account → **verify a domain** you control (Section 4, step 2). Until a domain is verified, Resend delivers only to the email address of your own Resend account, so students would never receive anything.
+2. On Render → Environment set: `EMAIL_PROVIDER=resend`, `RESEND_API_KEY=re_…`, `EMAIL_FROM="CHMSU DRRMO <noreply@your-verified-domain>"`, and **delete** `ALLOW_CONSOLE_EMAIL`. Save (Render redeploys).
+3. Test from your computer: `npm run send-test-email --workspace server -- you@example.com`, then trigger a real one (submit a report: DRRMO should receive "New hazard report").
+4. Watch **DRRMO → Notifications → Email delivery**: rows should turn **sent**. Failed rows show Resend's error and can be retried.
+
+*Testing before you own a domain:* set `EMAIL_FROM="CHMSU DRRMO <onboarding@resend.dev>"`. Resend then delivers **only to your own account's email**, which is enough to see the whole pipeline work (sign in with that same email for your test student/DRRMO accounts). Every other recipient's email will show as **failed** until a real domain is verified.
+
+Emails queued while the server was in `console` mode were recorded as sent (they only went to the log) and are **not** re-sent when you switch. Only new events send real mail.
+
 ## 5. Test your credentials from your own computer (before deploying)
 
 ```bash
@@ -202,6 +216,7 @@ If any step fails, see Troubleshooting. After a successful run, rename the place
 | `403 EMAIL_DOMAIN_NOT_ALLOWED` | The Google account's domain is not in `ALLOWED_EMAIL_DOMAINS` |
 | Photo upload says "Image storage is not configured" (503) | Cloudinary variables missing on Render; run `npm run test-storage` locally to check them |
 | Upload fails only with big files in option B | The proxy's body-size limit: lower `MAX_IMAGE_SIZE_MB`, or switch to option A |
+| The orange "Emails are NOT being delivered" banner is showing | The server is in `console` mode: follow "Turning email ON" above |
 | Emails are never sent (log shows nothing) | `EMAIL_PROVIDER` is not `resend`, or a free Render instance is asleep. Check DRRMO → Notifications → Email delivery: `pending` rows mean the worker is not running |
 | Emails show **failed** with `validation_error` | The sender domain is not verified in Resend, or `EMAIL_FROM` is not on it |
 | Emails show **failed** with `rate_limit_exceeded` | They retry automatically; if it persists lower `EMAIL_RATE_PER_SECOND` or raise your Resend limit |

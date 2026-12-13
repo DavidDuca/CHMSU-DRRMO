@@ -47,6 +47,20 @@ export function PublicationBadge({ status }: { status: PublicationStatus }) {
   return <span className={cn(chip, 'bg-ink/5 text-ink-muted ring-ink/10')}>Unpublished</span>;
 }
 
+import { USER_STATUS_LABEL, UserStatusKey } from '../utils/userStatus';
+
+const USER_STATUS_STYLE: Record<UserStatusKey, string> = {
+  pending: 'bg-amber-100 text-amber-900 ring-amber-300',
+  declined: 'bg-red-50 text-red-700 ring-red-200',
+  active: 'bg-emerald-100 text-emerald-800 ring-emerald-300',
+  suspended: 'bg-orange-100 text-orange-900 ring-orange-300',
+  deactivated: 'bg-slate-200 text-slate-700 ring-slate-300',
+  deleted: 'bg-slate-800 text-white ring-slate-800',
+};
+export function UserStatusBadge({ status }: { status: UserStatusKey }) {
+  return <span className={cn(chip, USER_STATUS_STYLE[status])}>{USER_STATUS_LABEL[status]}</span>;
+}
+
 export function VerificationBadge({ status }: { status: VerificationStatus }) {
   if (status === 'verified') return <span className={cn(chip, 'bg-emerald-100 text-emerald-800 ring-emerald-300')}><CheckCircle2 className="h-3 w-3" aria-hidden />Verified</span>;
   if (status === 'rejected') return <span className={cn(chip, 'bg-red-50 text-red-700 ring-red-200')}><XCircle className="h-3 w-3" aria-hidden />Rejected</span>;

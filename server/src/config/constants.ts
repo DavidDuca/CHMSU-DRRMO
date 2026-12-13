@@ -4,7 +4,7 @@ export type Role = (typeof ROLES)[number];
 export const VERIFICATION_STATUSES = ['pending', 'verified', 'rejected'] as const;
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 
-export const ACCOUNT_STATUSES = ['active', 'suspended', 'deactivated'] as const;
+export const ACCOUNT_STATUSES = ['active', 'suspended', 'deactivated', 'deleted'] as const;
 export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
 
 export const SEVERITIES = ['low', 'moderate', 'high', 'critical'] as const;

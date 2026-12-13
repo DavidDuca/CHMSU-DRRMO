@@ -15,7 +15,7 @@
 | ✅ | Server tests incl. real MongoDB (workflows, permissions, notifications, worker, analytics, retention, erasure) | `RUN_DB_TESTS=true … npm test --workspace server` |
 | ✅ | Client tests | `npm test --workspace client` |
 | ✅ | Documentation matches the code (routes, schema, environment variables) | enforced by `docs.test.ts` |
-| ✅ | Whole lifecycle in a real browser, desktop and mobile, in both cross-origin and same-origin-proxy modes | `./e2e/run.sh` and `E2E_PROXY=1 ./e2e/run.sh`: 24/24 steps |
+| ✅ | Whole lifecycle in a real browser, desktop and mobile, in both cross-origin and same-origin-proxy modes | `./e2e/run.sh` and `E2E_PROXY=1 ./e2e/run.sh`: 27/27 steps |
 | ☐ | Re-run all of the above on your machine/CI before the first deployment | `TESTING_GUIDE.md` |
 
 ## B. Functional acceptance (the 23 steps in the specification)
