@@ -4,7 +4,7 @@ A web application for the **Carlos Hilado Memorial State University – Disaster
 
 * **Student portal:** dashboard, report a hazard (Building → Floor → Room dropdowns, photos), track my reports with a full timeline, campus hazards feed, notifications, profile.
 * **DRRMO / admin portal:** dashboard and analytics (live charts), report management with a documented verification workflow, severity classification, response actions, publishing, email delivery tracking, locations, categories, responsible units, users and roles, student approval and roster import, audit logs.
-* **Stack:** React + Vite + TypeScript + Tailwind (Vercel) · Node + Express + TypeScript + Mongoose (Render) · MongoDB Atlas · Cloudinary (photos) · Resend (email) · Google sign-in.
+* **Stack:** React + Vite + TypeScript + Tailwind (Vercel) · Node + Express + TypeScript + Mongoose (Render) · MongoDB Atlas · Cloudinary (photos) · Resend or SMTP/Nodemailer (email) · Google sign-in.
 
 Out of scope by design: QR codes, GPS, maps/floor plans/3D, AI detection, SMS, native apps.
 

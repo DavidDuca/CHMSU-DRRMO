@@ -5,6 +5,7 @@ import {
   BarChart3, Bell, ClipboardList, FilePlus2, FileSearch, FolderOpen, Globe2, Hourglass, LayoutDashboard, LogOut, Menu, Settings, ShieldAlert, UserRound, Wrench, X, CheckCircle2,
 } from 'lucide-react';
 import { CampusBackground, CcsLogo, ChmsuLogo } from '../components/Logo';
+import { InstallAppButton } from '../components/InstallAppButton';
 import { useAuth } from '../context/AuthContext';
 import { notificationApi } from '../services/endpoints';
 import { cn } from '../utils/cn';
@@ -68,6 +69,7 @@ export function PortalLayout({ portal }: { portal: 'student' | 'admin' }) {
           </NavLink>
         ))}
       </nav>
+      <div className="px-3 pb-3"><InstallAppButton /></div>
       <div className="border-t border-ink/10 p-4">
         <div className="flex items-center gap-3">
           {user?.profileImage ? <img src={user.profileImage} alt="" referrerPolicy="no-referrer" className="h-9 w-9 rounded-full object-cover" /> : <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand">{user?.fullName.charAt(0)}</span>}

@@ -39,13 +39,19 @@ Secrets live **only** in environment variables (Render dashboard, Vercel dashboa
 | `MAX_IMAGE_SIZE_MB` | no | `5` | Size limit per photo (also limits the form). |
 | `IMAGE_RETENTION_DAYS` | no | empty | Default for `npm run purge-images`: days after a report is **closed** before its photos are deleted. |
 
-### Email (Resend)
+### Email (Resend or SMTP/Nodemailer)
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `EMAIL_PROVIDER` | **`resend` in production** | `console` | `resend` sends real email. `console` only logs emails and is for local development. **Production refuses to start with `console`** unless `ALLOW_CONSOLE_EMAIL=true`, so alerts are never silently dropped. |
+| `EMAIL_PROVIDER` | A real provider in production | `console` | `resend` uses Resend; `nodemailer` sends through an SMTP server; `console` only logs emails. **Production refuses to start with `console`** unless `ALLOW_CONSOLE_EMAIL=true`, so alerts are never silently dropped. |
 | `ALLOW_CONSOLE_EMAIL` | no | `false` | Escape hatch for a staging site that must not send real mail. |
 | `RESEND_API_KEY` | **yes with `resend`** | empty | Resend API key. Secret. |
-| `EMAIL_FROM` | **yes with `resend`** | `CHMSU DRRMO <noreply@example.com>` | Sender, e.g. `CHMSU DRRMO <noreply@your-verified-domain>`. The domain must be verified in Resend. |
+| `SMTP_HOST` | **yes with `nodemailer`** | empty | SMTP server hostname. |
+| `SMTP_PORT` | no | `587` | SMTP server port (1–65535). Port 465 defaults to implicit TLS. |
+| `SMTP_SECURE` | no | derived from port | Set `true` for implicit TLS (usually port 465); otherwise Nodemailer uses STARTTLS. |
+| `SMTP_REQUIRE_TLS` | no | `true` | Require STARTTLS when implicit TLS is off. Set `false` only for a trusted relay that cannot use TLS. |
+| `SMTP_USER` | no | empty | SMTP username. Set together with `SMTP_PASS`; both may be omitted for an unauthenticated relay. |
+| `SMTP_PASS` | no | empty | SMTP password. Secret. Must be set together with `SMTP_USER`. |
+| `EMAIL_FROM` | **yes with a real provider** | `CHMSU DRRMO <noreply@example.com>` | Sender accepted by your Resend domain or SMTP relay, e.g. `CHMSU DRRMO <noreply@your-domain>`. |
 | `EMAIL_REPLY_TO` | no | empty | Optional reply-to address. |
 | `EMAIL_LOGO_URL` | no | `CLIENT_URL/assets/chmsu-logo.png` | Absolute logo URL used in emails. |
 | `APP_TIMEZONE` | no | `Asia/Manila` | Timezone for dates in emails and monthly analytics. |
@@ -68,7 +74,7 @@ Secrets live **only** in environment variables (Render dashboard, Vercel dashboa
 | `REPORT_RATE_LIMIT_MAX` | no | `20` | Report submissions per user per hour. |
 
 ### Startup safety checks
-The server will not start when: `JWT_SECRET` is shorter than 32 characters · `COOKIE_SAMESITE=none` without `COOKIE_SECURE=true` · production without `GOOGLE_CLIENT_ID` · production with `EMAIL_PROVIDER=console` (unless overridden) · `EMAIL_PROVIDER=resend` without `RESEND_API_KEY` · `MONGODB_URI` missing.
+The server will not start when: `JWT_SECRET` is shorter than 32 characters · `COOKIE_SAMESITE=none` without `COOKIE_SECURE=true` · production without `GOOGLE_CLIENT_ID` · production with `EMAIL_PROVIDER=console` (unless overridden) · `EMAIL_PROVIDER=resend` without `RESEND_API_KEY` · `EMAIL_PROVIDER=nodemailer` without `SMTP_HOST` or with only one of `SMTP_USER` / `SMTP_PASS` · `MONGODB_URI` missing.
 
 ## Frontend (`client`) on Vercel
 

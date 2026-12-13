@@ -17,7 +17,7 @@ A web application for reporting, verifying, publishing and resolving campus haza
   audit trail,             URLs + metadata          verification)       separate Render worker)
   email queue)             kept in MongoDB)                                    │
                                                                                ▼
-                                                                  Resend (transactional email)
+                                                          Resend or SMTP (Nodemailer)
 ```
 
 | Layer | Technology | Hosting |
@@ -26,7 +26,7 @@ A web application for reporting, verifying, publishing and resolving campus haza
 | Backend | Node.js, Express, TypeScript, Mongoose, Zod, Helmet, Pino | Render |
 | Database | MongoDB (Atlas) | Atlas |
 | Images | Cloudinary (behind a `StorageProvider` interface) | Cloudinary |
-| Email | Resend (behind an `EmailProvider` interface) | Resend |
+| Email | Resend or Nodemailer SMTP (behind an `EmailProvider` interface) | Resend or configured SMTP relay |
 | Sign-in | Google Identity Services (ID token verified on the server) | Google |
 
 ## Repository layout

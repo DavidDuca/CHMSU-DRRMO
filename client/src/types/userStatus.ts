@@ -1,4 +1,4 @@
-import type { User } from '../types/api';
+import type { User } from './api';
 
 /**
  * One status per account, as shown to administrators:

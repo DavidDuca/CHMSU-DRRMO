@@ -15,7 +15,7 @@ import { useDebounce } from '../../../hooks/useDebounce';
 import { adminApi, AdminUser } from '../../../services/endpoints';
 import { toApiError } from '../../../services/api';
 import { parseRoster } from '../../../utils/roster';
-import { canDecide, canManage, statusFilterParams, USER_STATUS_LABEL, userStatus, UserStatusKey } from '../../../utils/userStatus';
+import { canDecide, canManage, statusFilterParams, USER_STATUS_LABEL, userStatus, UserStatusKey } from '../../../types/userStatus';
 import { formatDate } from '../../../utils/format';
 import type { AccountStatus, Role } from '../../../types/api';
 

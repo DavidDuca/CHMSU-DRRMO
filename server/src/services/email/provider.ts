@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import nodemailer from 'nodemailer';
 import { Resend } from 'resend';
 import { env } from '../../config/env';
 import { logger } from '../../config/logger';
@@ -21,7 +22,7 @@ export interface EmailProvider {
   sendMany(messages: EmailMessage[]): Promise<SendOutcome[]>;
 }
 
-export const MAX_BATCH = 100; // Resend batch limit
+export const MAX_BATCH = 100; // Resend batch limit; SMTP uses a bounded connection pool.
 
 /**
  * Errors that will not succeed on retry (bad address/domain/params). Everything else
@@ -38,6 +39,94 @@ const PERMANENT_RESEND_ERRORS = new Set([
 ]);
 export function isPermanentResendError(name: string | undefined): boolean {
   return !!name && PERMANENT_RESEND_ERRORS.has(name);
+}
+
+export function isPermanentSmtpError(err: unknown): boolean {
+  if (!(err instanceof Error) || !('responseCode' in err)) return false;
+  const code = err.responseCode;
+  return typeof code === 'number' && code >= 500 && code < 600;
+}
+
+interface NodemailerProviderConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  requireTLS: boolean;
+  user: string;
+  pass: string;
+  from: string;
+  replyTo?: string;
+}
+
+interface SmtpMailOptions {
+  from: string;
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  replyTo?: string;
+}
+
+type MailTransport = {
+  sendMail(options: SmtpMailOptions): Promise<{ messageId: string }>;
+};
+
+export class NodemailerProvider implements EmailProvider {
+  readonly name = 'nodemailer';
+  private transporter: MailTransport;
+
+  constructor(
+    private config: NodemailerProviderConfig = {
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT,
+      secure: env.SMTP_SECURE ?? env.SMTP_PORT === 465,
+      requireTLS: env.SMTP_REQUIRE_TLS ?? true,
+      user: env.SMTP_USER,
+      pass: env.SMTP_PASS,
+      from: env.EMAIL_FROM,
+      replyTo: env.EMAIL_REPLY_TO,
+    },
+    transporter?: MailTransport,
+  ) {
+    if (!config.host) throw new Error('SMTP_HOST is required when EMAIL_PROVIDER=nodemailer');
+    if (Boolean(config.user) !== Boolean(config.pass)) {
+      throw new Error('SMTP_USER and SMTP_PASS must both be set when SMTP authentication is used');
+    }
+
+    this.transporter = transporter ?? nodemailer.createTransport({
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
+      requireTLS: config.requireTLS && !config.secure,
+      pool: true,
+      maxConnections: 5,
+      ...(config.user ? { auth: { user: config.user, pass: config.pass } } : {}),
+    });
+  }
+
+  async send(m: EmailMessage): Promise<SendOutcome> {
+    try {
+      const info = await this.transporter.sendMail({
+        from: this.config.from,
+        to: m.to,
+        subject: m.subject,
+        html: m.html,
+        text: m.text,
+        ...(m.replyTo ?? this.config.replyTo ? { replyTo: m.replyTo ?? this.config.replyTo } : {}),
+      });
+      return { ok: true, id: info.messageId };
+    } catch (err) {
+      return {
+        ok: false,
+        permanent: isPermanentSmtpError(err),
+        error: `smtp: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+  }
+
+  async sendMany(messages: EmailMessage[]): Promise<SendOutcome[]> {
+    return Promise.all(messages.map((message) => this.send(message)));
+  }
 }
 
 export class ResendProvider implements EmailProvider {
@@ -105,8 +194,15 @@ export class ConsoleProvider implements EmailProvider {
 
 let active: EmailProvider | undefined;
 export function getEmailProvider(): EmailProvider {
-  active ??= env.EMAIL_PROVIDER === 'resend' ? new ResendProvider() : new ConsoleProvider();
-  return active;
+  if (active) return active;
+  switch (env.EMAIL_PROVIDER) {
+    case 'resend':
+      return (active = new ResendProvider());
+    case 'nodemailer':
+      return (active = new NodemailerProvider());
+    case 'console':
+      return (active = new ConsoleProvider());
+  }
 }
 /** Test seam and provider swap point. */
 export function setEmailProvider(p: EmailProvider | null) {

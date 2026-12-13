@@ -14,7 +14,7 @@ export function EmailModeWarning() {
       <MailWarning className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
       <div>
         <p className="font-semibold">Emails are NOT being delivered</p>
-        <p className="mt-0.5 leading-relaxed">The server is running in log-only email mode, so students and staff receive no email notifications (in-app notifications still work). To turn email on, set <code className="rounded bg-white/70 px-1">EMAIL_PROVIDER=resend</code> together with <code className="rounded bg-white/70 px-1">RESEND_API_KEY</code> and <code className="rounded bg-white/70 px-1">EMAIL_FROM</code> on the server, then redeploy. See the deployment guide, sections 4 and 6.</p>
+        <p className="mt-0.5 leading-relaxed">The server is running in log-only email mode, so students and staff receive no email notifications (in-app notifications still work). To turn email on, set <code className="rounded bg-white/70 px-1">EMAIL_PROVIDER=resend</code> with <code className="rounded bg-white/70 px-1">RESEND_API_KEY</code>, or set <code className="rounded bg-white/70 px-1">EMAIL_PROVIDER=nodemailer</code> with your SMTP settings. Both providers need <code className="rounded bg-white/70 px-1">EMAIL_FROM</code>. See the deployment guide.</p>
       </div>
     </div>
   );

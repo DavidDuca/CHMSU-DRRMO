@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import UsersManager from '../pages/admin/settings/UsersManager';
 import { EmailModeWarning } from '../components/EmailModeWarning';
-import { canDecide, canManage, statusFilterParams, userStatus } from '../utils/userStatus';
+import { canDecide, canManage, statusFilterParams, userStatus } from '../types/userStatus';
 import { useAuth } from '../context/AuthContext';
 import { adminApi, staffApi } from '../services/endpoints';
 import { makeUser, renderWithProviders } from './helpers';
@@ -145,12 +145,13 @@ describe('Users screen', () => {
 });
 
 describe('email mode warning', () => {
-  const summary = (emailProvider: 'console' | 'resend') => ({ emailProvider, counts: { pending: 0, processing: 0, sent: 0, failed: 0, cancelled: 0 }, campaigns: [] });
+  const summary = (emailProvider: 'console' | 'resend' | 'nodemailer') => ({ emailProvider, counts: { pending: 0, processing: 0, sent: 0, failed: 0, cancelled: 0 }, campaigns: [] });
   it('warns that nothing is delivered when the server only logs emails', async () => {
     vi.mocked(staffApi.deliverySummary).mockResolvedValue(summary('console'));
     renderWithProviders(<EmailModeWarning />);
     expect(await screen.findByText(/emails are not being delivered/i)).toBeInTheDocument();
     expect(screen.getByText(/EMAIL_PROVIDER=resend/)).toBeInTheDocument();
+    expect(screen.getByText(/EMAIL_PROVIDER=nodemailer/)).toBeInTheDocument();
   });
   it('shows nothing when real email is on', async () => {
     vi.mocked(staffApi.deliverySummary).mockResolvedValue(summary('resend'));

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Bell, FileWarning, ShieldCheck } from 'lucide-react';
 import { CampusBackground, CcsLogo, ChmsuLogo } from '../../components/Logo';
 import { GoogleSignInButton } from '../../components/GoogleSignInButton';
+import { InstallAppButton } from '../../components/InstallAppButton';
 import { Alert } from '../../components/Feedback';
 import { homePathFor, useAuth } from '../../context/AuthContext';
 import { toApiError } from '../../services/api';
@@ -59,6 +60,7 @@ export default function LoginPage() {
               {busy && <p role="status" className="mt-3 text-sm text-ink-muted">Signing you in…</p>}
               {error && <Alert kind="error" title="Could not sign you in" className="mt-4 text-left">{error}</Alert>}
             </div>
+            <InstallAppButton className="mt-4 w-full" />
             <p className="mt-6 text-xs leading-relaxed text-ink-muted">By signing in you agree that your name, email, and profile picture from Google are processed under the Data Privacy Act of 2012 to run this service.</p>
           </section>
         </div>

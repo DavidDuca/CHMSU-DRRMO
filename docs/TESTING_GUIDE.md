@@ -48,7 +48,7 @@ It prints `PASS`/`FAIL` per step and finishes with `27/27 end-to-end steps passe
 
 ## What the automated tests cannot prove (do these by hand after deploying)
 
-Real Google sign-in, real Cloudinary storage, real Resend delivery and your actual domains are covered by fakes in the tests. Use:
+Real Google sign-in, real Cloudinary storage, real Resend/SMTP delivery and your actual domains are covered by fakes in the tests. Use:
 * `npm run test-storage --workspace server` (uploads and deletes one tiny image),
 * `npm run send-test-email --workspace server -- you@example.com`,
 * and the production smoke test in `DEPLOYMENT_GUIDE.md` (Section 9), including the iPhone/Safari check.
@@ -67,5 +67,5 @@ Real Google sign-in, real Cloudinary storage, real Resend delivery and your actu
 
 ## Writing new tests
 
-* Server HTTP tests use `supertest(createApp())`. For routes that need a signed-in user without a database, mock `User.findById` (see `auth.unit.test.ts`); for workflow tests use the integration style with a real database (see `reports.integration.test.ts`). Replace Cloudinary and Resend with `setStorage` / `setEmailProvider`.
+* Server HTTP tests use `supertest(createApp())`. For routes that need a signed-in user without a database, mock `User.findById` (see `auth.unit.test.ts`); for workflow tests use the integration style with a real database (see `reports.integration.test.ts`). Replace Cloudinary and email providers with `setStorage` / `setEmailProvider`.
 * If you add an endpoint, environment variable or model field, update `API_DOCUMENTATION.md`, `ENVIRONMENT_VARIABLES.md` / `.env.example`, or run `npm run docs:schema --workspace server`: the documentation guard tests fail until you do.

@@ -237,7 +237,7 @@ All `…/drrmo/reports/:id/…` actions return the updated report as `{ "report"
 **Auth:** `report:view_all`. The email log, newest first. **Query:** `status` (`pending`, `processing`, `sent`, `failed`, `cancelled`), `type`, `campaignId`, `page`, `limit` (default 20). **Response:** `[{ id, type, subject, recipientEmail, status, attempts, maxAttempts, lastError, nextAttemptAt, sentAt, campaignId, reportId, createdAt }]` + `meta`.
 
 ### `GET /api/v1/drrmo/notifications/summary`
-**Auth:** `report:view_all`. **Response:** `{ "emailProvider": "resend"|"console", "counts": { pending, processing, sent, failed, cancelled }, "campaigns": [{ campaignId, type, reportId, createdAt, total, sent, failed, pending }] }` (the 10 most recent campaigns). `emailProvider: "console"` means the server only writes emails to its log and **nothing is delivered**; the dashboard shows a warning banner in that case.
+**Auth:** `report:view_all`. **Response:** `{ "emailProvider": "resend"|"nodemailer"|"console", "counts": { pending, processing, sent, failed, cancelled }, "campaigns": [{ campaignId, type, reportId, createdAt, total, sent, failed, pending }] }` (the 10 most recent campaigns). `emailProvider: "console"` means the server only writes emails to its log and **nothing is delivered**; the dashboard shows a warning banner in that case.
 
 ### `POST /api/v1/drrmo/notifications/retry-failed`
 **Auth:** `report:review`. Re-queues failed emails. **Body:** `{ "campaignId"?: string }` (all failed ones if omitted). **Response:** `{ "requeued": <count> }`

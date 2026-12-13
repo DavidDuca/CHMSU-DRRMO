@@ -9,6 +9,14 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ApiClientError } from './services/api';
 import './styles/index.css';
 
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
+      console.error('Could not register the app service worker', error);
+    });
+  }, { once: true });
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

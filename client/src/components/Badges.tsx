@@ -47,7 +47,7 @@ export function PublicationBadge({ status }: { status: PublicationStatus }) {
   return <span className={cn(chip, 'bg-ink/5 text-ink-muted ring-ink/10')}>Unpublished</span>;
 }
 
-import { USER_STATUS_LABEL, UserStatusKey } from '../utils/userStatus';
+import { USER_STATUS_LABEL, UserStatusKey } from '../types/userStatus';
 
 const USER_STATUS_STYLE: Record<UserStatusKey, string> = {
   pending: 'bg-amber-100 text-amber-900 ring-amber-300',

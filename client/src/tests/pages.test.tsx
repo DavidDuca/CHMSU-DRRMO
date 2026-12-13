@@ -113,6 +113,13 @@ describe('Submit hazard form', () => {
     expect(reportApi.submit).not.toHaveBeenCalled();
   });
 
+  it('offers direct camera capture beside photo upload', () => {
+    renderWithProviders(<SubmitHazardPage />);
+    expect(screen.getByRole('button', { name: 'Upload a photo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Take a photo' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Take a photo')).toHaveAttribute('capture', 'environment');
+  });
+
   it('requires a photo even when every other field is valid', async () => {
     const u = userEvent.setup();
     renderWithProviders(<SubmitHazardPage />);
@@ -226,6 +233,7 @@ describe('Login page', () => {
     mockAuth({ status: 'anonymous', user: null });
     renderWithProviders(<LoginPage />);
     expect(screen.getByRole('heading', { name: /campus hazard reporting, monitoring, and management system/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /install app/i })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/VITE_GOOGLE_CLIENT_ID/);
     expect(screen.getAllByAltText(/carlos hilado memorial state university seal/i).length).toBeGreaterThan(0); // desktop and mobile copies
   });

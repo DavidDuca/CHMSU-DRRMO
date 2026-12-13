@@ -6,7 +6,7 @@ import { User } from '../models/User';
 import { NOTIFICATION_TYPES } from '../config/constants';
 import { esc, renderEmail } from '../services/email/templates';
 import { buildNotification, ReportCtx } from '../services/notifications/content';
-import { ResendProvider, isPermanentResendError } from '../services/email/provider';
+import { NodemailerProvider, ResendProvider, isPermanentResendError, isPermanentSmtpError } from '../services/email/provider';
 import { computeBackoffMs } from '../jobs/notificationWorker';
 import { fakeUser, sessionCookie } from './helpers';
 
@@ -111,6 +111,42 @@ describe('Resend provider error handling', () => {
     expect(batchSend.mock.calls[0][1].idempotencyKey).toBe(batchSend.mock.calls[1][1].idempotencyKey);
   });
   it('requires an API key', () => { expect(() => new ResendProvider('')).toThrow(/RESEND_API_KEY/); });
+});
+
+describe('Nodemailer provider', () => {
+  const msg = (to: string) => ({ to, subject: 's', html: '<p>h</p>', text: 't' });
+  const config = { host: 'smtp.example.com', port: 587, secure: false, requireTLS: true, user: 'user', pass: 'pass', from: 'CHMSU <alerts@example.com>', replyTo: 'help@example.com' };
+
+  it('maps successful sends and preserves the message fields', async () => {
+    const sendMail = vi.fn().mockResolvedValue({ messageId: '<message-1>' });
+    const provider = new NodemailerProvider(config, { sendMail });
+    expect(await provider.send(msg('a@b.com'))).toEqual({ ok: true, id: '<message-1>' });
+    expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({
+      from: config.from, to: 'a@b.com', subject: 's', html: '<p>h</p>', text: 't', replyTo: config.replyTo,
+    }));
+  });
+
+  it('classifies SMTP 5xx responses as permanent and other failures as retryable', async () => {
+    expect(isPermanentSmtpError(Object.assign(new Error('mailbox unavailable'), { responseCode: 550 }))).toBe(true);
+    expect(isPermanentSmtpError(Object.assign(new Error('try again'), { responseCode: 451 }))).toBe(false);
+    expect(isPermanentSmtpError(new Error('ECONNRESET'))).toBe(false);
+    const sendMail = vi.fn().mockRejectedValue(Object.assign(new Error('try again'), { responseCode: 451 }));
+    const provider = new NodemailerProvider(config, { sendMail });
+    expect(await provider.send(msg('a@b.com'))).toMatchObject({ ok: false, permanent: false });
+  });
+
+  it('sends each batch message and keeps results in input order', async () => {
+    const sendMail = vi.fn(async (m: { to: string }) => ({ messageId: `id-${m.to}` }));
+    const provider = new NodemailerProvider(config, { sendMail });
+    expect(await provider.sendMany([msg('a@b.com'), msg('c@d.com')])).toEqual([
+      { ok: true, id: 'id-a@b.com' }, { ok: true, id: 'id-c@d.com' },
+    ]);
+  });
+
+  it('requires a host and paired SMTP credentials', () => {
+    expect(() => new NodemailerProvider({ ...config, host: '' })).toThrow(/SMTP_HOST/);
+    expect(() => new NodemailerProvider({ ...config, pass: '' })).toThrow(/SMTP_USER and SMTP_PASS/);
+  });
 });
 
 describe('permissions on notification and analytics endpoints', () => {

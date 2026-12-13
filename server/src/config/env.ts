@@ -9,6 +9,12 @@ const bool = (def: boolean) =>
     .optional()
     .transform((v) => (v === undefined || v === '' ? def : v.toLowerCase() === 'true'));
 
+const optionalStrictBool = (def?: boolean) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase() || undefined : v),
+    z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? def : v === 'true')),
+  );
+
 const list = z
   .string()
   .optional()
@@ -46,10 +52,16 @@ const schema = z.object({
   // Optional default for `npm run purge-images` (days after a report is closed before its photos are deleted)
   IMAGE_RETENTION_DAYS: z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().int().positive().optional()),
 
-  EMAIL_PROVIDER: z.enum(['resend', 'console']).default('console'),
+  EMAIL_PROVIDER: z.enum(['resend', 'nodemailer', 'console']).default('console'),
   // Escape hatch for staging environments that deliberately do not send mail
   ALLOW_CONSOLE_EMAIL: bool(false),
   RESEND_API_KEY: z.string().default(''),
+  SMTP_HOST: z.string().trim().default(''),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_SECURE: optionalStrictBool(),
+  SMTP_REQUIRE_TLS: optionalStrictBool(true),
+  SMTP_USER: z.string().trim().default(''),
+  SMTP_PASS: z.string().default(''),
   EMAIL_FROM: z.string().default('CHMSU DRRMO <noreply@example.com>'),
   EMAIL_REPLY_TO: z.string().optional(),
   // Absolute URL of the CHMSU logo used in emails (defaults to CLIENT_URL/assets/chmsu-logo.png)
@@ -79,7 +91,7 @@ if (parsed.data.COOKIE_SAMESITE === 'none' && !parsed.data.COOKIE_SECURE) {
   throw new Error('COOKIE_SAMESITE=none requires COOKIE_SECURE=true (browsers reject insecure cross-site cookies)');
 }
 if (parsed.data.NODE_ENV === 'production' && parsed.data.EMAIL_PROVIDER === 'console' && !parsed.data.ALLOW_CONSOLE_EMAIL) {
-  throw new Error('EMAIL_PROVIDER=console would silently drop every email in production (campus alerts included). Set EMAIL_PROVIDER=resend, or ALLOW_CONSOLE_EMAIL=true for a staging environment that should not send mail.');
+  throw new Error('EMAIL_PROVIDER=console would silently drop every email in production (campus alerts included). Set EMAIL_PROVIDER=resend or nodemailer, or ALLOW_CONSOLE_EMAIL=true for a staging environment that should not send mail.');
 }
 if (parsed.data.NODE_ENV === 'production' && !parsed.data.GOOGLE_CLIENT_ID) {
   throw new Error('GOOGLE_CLIENT_ID is required in production');

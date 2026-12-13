@@ -1,5 +1,5 @@
 import { DragEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ImagePlus, X } from 'lucide-react';
+import { Camera, ImagePlus, X } from 'lucide-react';
 import { formatBytes } from '../utils/format';
 import { cn } from '../utils/cn';
 
@@ -26,6 +26,7 @@ interface Props { files: File[]; onChange: (f: File[]) => void; rules: UploadRul
 export function ImageUploader({ files, onChange, rules, disabled, error, label = 'Photo evidence', required }: Props) {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
 
@@ -38,6 +39,7 @@ export function ImageUploader({ files, onChange, rules, disabled, error, label =
     setProblems(errors);
     if (accepted.length) onChange([...files, ...accepted]);
     if (input.current) input.current.value = '';
+    if (cameraInput.current) cameraInput.current.value = '';
   };
   const onDrop = (e: DragEvent) => { e.preventDefault(); setDragging(false); if (!disabled) add(e.dataTransfer.files); };
   const full = files.length >= rules.maxFiles;
@@ -48,10 +50,17 @@ export function ImageUploader({ files, onChange, rules, disabled, error, label =
       <div onDragOver={(e) => { e.preventDefault(); if (!disabled) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}
         className={cn('rounded-2xl border-2 border-dashed p-4 text-center transition', dragging ? 'border-brand bg-brand-soft' : 'border-ink/20 bg-white/60', error && 'border-red-400', disabled && 'opacity-60')}>
         <input ref={input} id={inputId} type="file" multiple accept={rules.allowedTypes.join(',')} className="sr-only" disabled={disabled || full} onChange={(e) => add(e.target.files)} aria-describedby={`${inputId}-help`} />
-        <button type="button" disabled={disabled || full} onClick={() => input.current?.click()} className="mx-auto flex flex-col items-center gap-1 rounded-xl px-4 py-2 text-sm font-medium text-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:text-ink-muted">
-          <ImagePlus className="h-7 w-7" aria-hidden />
-          {full ? 'Photo limit reached' : 'Tap to choose photos or drag them here'}
-        </button>
+        <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" disabled={disabled || full} onChange={(e) => add(e.target.files)} aria-label="Take a photo" />
+        <div className="flex flex-wrap justify-center gap-2">
+          <button type="button" disabled={disabled || full} onClick={() => input.current?.click()} className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:text-ink-muted">
+            <ImagePlus className="h-5 w-5" aria-hidden />
+            {full ? 'Photo limit reached' : 'Upload a photo'}
+          </button>
+          <button type="button" disabled={disabled || full} onClick={() => cameraInput.current?.click()} className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:text-ink-muted">
+            <Camera className="h-5 w-5" aria-hidden />
+            {full ? 'Photo limit reached' : 'Take a photo'}
+          </button>
+        </div>
         <p id={`${inputId}-help`} className="mt-1 text-xs text-ink-muted">JPEG, PNG, or WebP · up to {rules.maxFiles} photos · {rules.maxSizeMb} MB each · {files.length}/{rules.maxFiles} added</p>
       </div>
 

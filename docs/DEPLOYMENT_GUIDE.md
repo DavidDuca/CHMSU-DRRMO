@@ -54,23 +54,29 @@ Optional but recommended: set `ALLOWED_EMAIL_DOMAINS` on Render (e.g. `chmsu.edu
 
 You will test the credentials in Section 5.
 
-## 4. Resend (email)
+## 4. Email provider (Resend or SMTP/Nodemailer)
 
+### Resend
 1. Create an account at resend.com.
 2. **Domains → Add Domain** (a domain or subdomain you control, e.g. `mail.chmsu.edu.ph`). Add the **DNS records** Resend shows (SPF, DKIM, and optionally DMARC) at your DNS provider and wait until the domain shows **Verified**. *Without a verified domain Resend only delivers to your own address, so campus alerts to students will not work.*
 3. **API Keys → Create API Key** with *Sending access* for that domain. Copy it once (`re_…`): this is `RESEND_API_KEY`.
 4. Choose the sender: `EMAIL_FROM="CHMSU DRRMO <noreply@mail.chmsu.edu.ph>"` (the address must be on the verified domain).
 5. Resend's default limit is 2 requests/second; the worker sends up to 100 emails per request, so a campus of ~10,000 students gets an alert within a few minutes. (Check Resend's plan limits for daily/monthly volume: a campus-wide alert sends one email per student.)
 
+### SMTP alternative (Nodemailer)
+Set `EMAIL_PROVIDER=nodemailer`, `SMTP_HOST`, and `EMAIL_FROM` in the server environment. `SMTP_PORT` defaults to 587; port 465 defaults to implicit TLS. For other ports, STARTTLS is required by default. Set both `SMTP_USER` and `SMTP_PASS` if the relay requires authentication. The SMTP relay must accept the configured sender. Keep these values private and check the relay's sending limits before enabling campus-wide alerts.
+
 ### Turning email ON (and why it may look "not working")
 
-Emails are only **sent** when the server runs with `EMAIL_PROVIDER=resend`. In `console` mode (the local-development default, and the temporary setting used to get a first deployment running without a domain) the server **only writes each email to its log, and nothing is delivered**. The DRRMO dashboard and the Notifications page show an orange **"Emails are NOT being delivered"** banner while the server is in that mode.
+Emails are only **sent** when the server runs with `EMAIL_PROVIDER=resend` or `EMAIL_PROVIDER=nodemailer`. In `console` mode (the local-development default, and the temporary setting used to get a first deployment running without a domain) the server **only writes each email to its log, and nothing is delivered**. The DRRMO dashboard and the Notifications page show an orange **"Emails are NOT being delivered"** banner while the server is in that mode.
 
 To turn it on:
 1. Resend account → **verify a domain** you control (Section 4, step 2). Until a domain is verified, Resend delivers only to the email address of your own Resend account, so students would never receive anything.
 2. On Render → Environment set: `EMAIL_PROVIDER=resend`, `RESEND_API_KEY=re_…`, `EMAIL_FROM="CHMSU DRRMO <noreply@your-verified-domain>"`, and **delete** `ALLOW_CONSOLE_EMAIL`. Save (Render redeploys).
 3. Test from your computer: `npm run send-test-email --workspace server -- you@example.com`, then trigger a real one (submit a report: DRRMO should receive "New hazard report").
-4. Watch **DRRMO → Notifications → Email delivery**: rows should turn **sent**. Failed rows show Resend's error and can be retried.
+4. Watch **DRRMO → Notifications → Email delivery**: rows should turn **sent**. Failed rows show the provider's error and can be retried.
+
+For Nodemailer, set `EMAIL_PROVIDER=nodemailer`, `SMTP_HOST`, `SMTP_PORT` (if not 587), `SMTP_SECURE` (if needed), `SMTP_USER` / `SMTP_PASS` (if authentication is required), and `EMAIL_FROM` in the server environment, then redeploy. Test it with the same `send-test-email` command; it uses whichever provider is selected.
 
 *Testing before you own a domain:* set `EMAIL_FROM="CHMSU DRRMO <onboarding@resend.dev>"`. Resend then delivers **only to your own account's email**, which is enough to see the whole pipeline work (sign in with that same email for your test student/DRRMO accounts). Every other recipient's email will show as **failed** until a real domain is verified.
 
@@ -81,9 +87,9 @@ Emails queued while the server was in `console` mode were recorded as sent (they
 ```bash
 git clone <your repo> && cd chmsu-campus-hazard-system
 npm ci
-cp server/.env.example server/.env        # then fill in MONGODB_URI, JWT_SECRET, CLOUDINARY_*, RESEND_API_KEY, EMAIL_FROM
+cp server/.env.example server/.env        # then fill in MONGODB_URI, JWT_SECRET, CLOUDINARY_*, and the selected email provider's settings
 npm run test-storage --workspace server               # uploads a tiny image to Cloudinary and deletes it
-npm run send-test-email --workspace server -- you@example.com     # needs EMAIL_PROVIDER=resend in server/.env
+npm run send-test-email --workspace server -- you@example.com     # needs a configured real provider in server/.env
 ```
 Both commands print a clear success or error. Fix problems here, not after deploying. Then load the starting data (categories, responsible units, **two placeholder buildings**):
 ```bash
@@ -122,8 +128,8 @@ npm run seed --workspace server           # safe to run again: it never creates 
 | `ALLOWED_EMAIL_DOMAINS` | e.g. `chmsu.edu.ph` (recommended) |
 | `BOOTSTRAP_ADMIN_EMAILS` | the Google email of the first administrator (Section 8) |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | from Section 3 |
-| `EMAIL_PROVIDER` | `resend` (**production refuses to start with `console`**) |
-| `RESEND_API_KEY`, `EMAIL_FROM` | from Section 4 |
+| `EMAIL_PROVIDER` | `resend` or `nodemailer` (**production refuses to start with `console`**) |
+| `RESEND_API_KEY`, or `SMTP_HOST` and optional SMTP credentials; `EMAIL_FROM` | from Section 4 |
 | `RUN_WORKER_IN_PROCESS` | `true` (the web service sends the emails). For production use a **Background Worker** instead: uncomment it in `render.yaml` (start command `npm run start:worker --workspace server`) and set this to `false`. |
 
 **Production CORS** is configured by `CLIENT_URL` (plus optional `CORS_EXTRA_ORIGINS`): only those origins can call the API. If a website is not listed, the API answers `403`.
@@ -155,6 +161,9 @@ npm run seed --workspace server           # safe to run again: it never creates 
 3. Deploy. For option B, apply the `vercel.proxy.example.json` rename **before** deploying.
 4. **Custom domain (option A):** Project → Settings → Domains → add `hazard.chmsu.edu.ph` and the DNS record shown.
 5. Optional hardening once your URLs are final: add a Content-Security-Policy header in `client/vercel.json` allowing your own origin, `https://accounts.google.com/gsi/`, `https://*.googleusercontent.com` (profile pictures), `https://res.cloudinary.com` (photos) and your API origin. It is not shipped by default because the API origin differs per deployment.
+
+### Install on a phone
+The site must be served over HTTPS for installation. Android browsers that support web app installation show the native install prompt from **Install app** on the login screen or navigation menu. On iPhone/iPad, open the site in Safari, tap **Share → Add to Home Screen**. The installed app appears as **Bantay** and launches in standalone app display; no native app or URL typing is required. In **Submit Hazard**, **Take a photo** opens the device's camera capture flow where supported; the browser may ask for camera permission.
 
 ## 8. Connect everything, then create the first administrator
 
@@ -217,7 +226,7 @@ If any step fails, see Troubleshooting. After a successful run, rename the place
 | Photo upload says "Image storage is not configured" (503) | Cloudinary variables missing on Render; run `npm run test-storage` locally to check them |
 | Upload fails only with big files in option B | The proxy's body-size limit: lower `MAX_IMAGE_SIZE_MB`, or switch to option A |
 | The orange "Emails are NOT being delivered" banner is showing | The server is in `console` mode: follow "Turning email ON" above |
-| Emails are never sent (log shows nothing) | `EMAIL_PROVIDER` is not `resend`, or a free Render instance is asleep. Check DRRMO → Notifications → Email delivery: `pending` rows mean the worker is not running |
+| Emails are never sent (log shows nothing) | `EMAIL_PROVIDER` is `console`, the selected provider is misconfigured, or a free Render instance is asleep. Check DRRMO → Notifications → Email delivery: `pending` rows mean the worker is not running |
 | Emails show **failed** with `validation_error` | The sender domain is not verified in Resend, or `EMAIL_FROM` is not on it |
 | Emails show **failed** with `rate_limit_exceeded` | They retry automatically; if it persists lower `EMAIL_RATE_PER_SECOND` or raise your Resend limit |
 | Campus alert not received by some students | Their account may be pending/suspended (only active, approved students receive alerts), or the email went to spam (check SPF/DKIM) |
