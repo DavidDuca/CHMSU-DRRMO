@@ -12,15 +12,17 @@ import { reportApi, authApi } from '../services/endpoints';
 import { ToastProvider } from '../context/ToastContext';
 import { makeUser, png, renderWithProviders } from './helpers';
 
+const mockLookupConfig = vi.hoisted(() => ({ aiAnalysisEnabled: true }));
+
 vi.mock('../context/AuthContext', async (orig) => ({ ...(await orig<typeof import('../context/AuthContext')>()), useAuth: vi.fn() }));
 vi.mock('../services/endpoints', async (orig) => ({
   ...(await orig<typeof import('../services/endpoints')>()),
-  reportApi: { submit: vi.fn() },
+  reportApi: { submit: vi.fn(), analyzePhoto: vi.fn() },
   authApi: { submitStudentId: vi.fn() },
 }));
 vi.mock('../hooks/useLookups', () => ({
   useCategories: () => ({ data: [{ id: 'c1', name: 'Electrical Hazard' }, { id: 'c2', name: 'Fire Hazard' }], isLoading: false, isError: false }),
-  useUploadConfig: () => ({ data: { maxImages: 3, maxImageSizeMb: 5, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'] }, isLoading: false, isError: false }),
+  useUploadConfig: () => ({ data: { maxImages: 3, maxImageSizeMb: 5, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'], aiAnalysisEnabled: mockLookupConfig.aiAnalysisEnabled }, isLoading: false, isError: false }),
   useBuildings: () => ({ data: [{ id: 'b1', name: 'Building One' }], isLoading: false, isError: false }),
   useFloors: (b: string) => ({ data: b === 'b1' ? [{ id: 'f1', name: 'Ground' }] : undefined, isLoading: false, isError: false }),
   useRooms: (f: string) => ({ data: f === 'f1' ? [{ id: 'r1', name: 'Room 101' }] : undefined, isLoading: false, isError: false }),
@@ -91,7 +93,7 @@ describe('route guards', () => {
 });
 
 describe('Submit hazard form', () => {
-  beforeEach(() => { vi.clearAllMocks(); mockAuth(); });
+  beforeEach(() => { vi.clearAllMocks(); mockAuth(); mockLookupConfig.aiAnalysisEnabled = true; });
   const fillValid = async (u: ReturnType<typeof userEvent.setup>) => {
     await u.type(screen.getByLabelText(/hazard title/i), '  Exposed wiring near door  ');
     await u.selectOptions(screen.getByLabelText(/hazard category/i), 'c1');
@@ -118,6 +120,40 @@ describe('Submit hazard form', () => {
     expect(screen.getByRole('button', { name: 'Upload a photo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Take a photo' })).toBeInTheDocument();
     expect(screen.getByLabelText('Take a photo')).toHaveAttribute('capture', 'environment');
+  });
+
+  it('keeps reporting available while disabling AI when the server has no Gemini key', () => {
+    mockLookupConfig.aiAnalysisEnabled = false;
+    renderWithProviders(<SubmitHazardPage />);
+    expect(screen.getByRole('button', { name: /analyze with ai/i })).toBeDisabled();
+    expect(screen.getByText(/AI analysis is not configured on this server/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /submit report/i })).toBeEnabled();
+  });
+
+  it('puts photo selection and optional AI before the fields, then fills editable suggestions without submitting', async () => {
+    const u = userEvent.setup();
+    const photo = png('wiring.png');
+    vi.mocked(reportApi.analyzePhoto).mockResolvedValue({
+      title: 'Exposed wiring by doorway',
+      categoryId: 'c1',
+      description: 'Exposed electrical wires are visible beside the doorway.',
+    });
+    const { container } = renderWithProviders(<SubmitHazardPage />);
+    const photoLabel = screen.getByText('Photo evidence');
+    const aiHeading = screen.getByRole('heading', { name: /analyze with ai/i });
+    const title = screen.getByLabelText(/hazard title/i);
+    expect(photoLabel.compareDocumentPosition(aiHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(aiHeading.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await u.upload(screen.getByLabelText(/photo evidence/i), photo);
+    await u.click(screen.getByRole('button', { name: /analyze with ai/i }));
+    await waitFor(() => expect(title).toHaveValue('Exposed wiring by doorway'));
+    expect(screen.getByLabelText(/hazard category/i)).toHaveValue('c1');
+    expect(screen.getByLabelText(/^description/i)).toHaveValue('Exposed electrical wires are visible beside the doorway.');
+    expect(screen.getByLabelText(/^building/i)).toHaveValue('');
+    expect(reportApi.analyzePhoto).toHaveBeenCalledWith(photo);
+    expect(reportApi.submit).not.toHaveBeenCalled();
+    expect(container.querySelector('form')).toHaveTextContent(/Google may use free-tier submissions/i);
   });
 
   it('requires a photo even when every other field is valid', async () => {

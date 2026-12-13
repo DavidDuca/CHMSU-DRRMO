@@ -4,7 +4,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Clock, Info, UserRound } from 'lucide-react';
+import { CheckCircle2, Clock, Info, Sparkles, UserRound } from 'lucide-react';
 import { Card, PageHeader } from '../../components/Cards';
 import { Button } from '../../components/Button';
 import { SelectInput, TextArea, TextInput } from '../../components/Form';
@@ -38,12 +38,29 @@ export default function SubmitHazardPage() {
   const [photoError, setPhotoError] = useState('');
   const [progress, setProgress] = useState(0);
   const [formError, setFormError] = useState('');
+  const [aiError, setAiError] = useState('');
+  const [aiSuggestionsAdded, setAiSuggestionsAdded] = useState(false);
   const [done, setDone] = useState<{ id: string; referenceNumber: string } | null>(null);
 
   const { register, control, handleSubmit, reset, setError, watch, setValue, formState: { errors } } = useForm<Form>({
     resolver: zodResolver(hazardSchema), defaultValues: { title: '', categoryId: '', description: '', buildingId: '', floorId: '', roomId: '' },
   });
   const description = watch('description') ?? '';
+
+  const analyzePhoto = useMutation({
+    mutationFn: (photo: File) => reportApi.analyzePhoto(photo),
+    onSuccess: (suggestions) => {
+      if (suggestions.title) setValue('title', suggestions.title, { shouldDirty: true });
+      if (suggestions.categoryId) setValue('categoryId', suggestions.categoryId, { shouldDirty: true });
+      if (suggestions.description) setValue('description', suggestions.description, { shouldDirty: true });
+      setAiSuggestionsAdded(true);
+      setAiError('');
+    },
+    onError: (e) => {
+      setAiError(toApiError(e).message);
+      setAiSuggestionsAdded(false);
+    },
+  });
 
   const submit = useMutation({
     mutationFn: (v: Form) => reportApi.submit({ ...v, photos }, setProgress),
@@ -99,26 +116,51 @@ export default function SubmitHazardPage() {
 
   const rules = { maxFiles: config.data!.maxImages, maxSizeMb: config.data!.maxImageSizeMb, allowedTypes: config.data!.allowedTypes };
   const busy = submit.isPending;
+  const locked = busy || analyzePhoto.isPending;
 
   return (
     <>
       <PageHeader title="Report a hazard" subtitle="Tell DRRMO what you found and where. Verified hazards are shared with the campus." />
       <form onSubmit={(e) => void onSubmit(e)} noValidate className="grid gap-5 lg:grid-cols-[1fr_18rem]">
         <Card strong className="space-y-5">
-          <TextInput label="Hazard title" required maxLength={150} placeholder="e.g. Exposed wiring near the entrance" disabled={busy} error={errors.title?.message} {...register('title')} />
-          <SelectInput label="Hazard category" required disabled={busy} placeholder="Select a category" error={errors.categoryId?.message} options={(categories.data ?? []).map((c) => ({ value: c.id, label: c.name }))} {...register('categoryId')} />
-          <TextArea label="Description" required rows={5} maxLength={3000} disabled={busy} placeholder="What is the hazard, how severe does it look, and has anyone been affected?" error={errors.description?.message} hint={`${description.length}/3000`} {...register('description')} />
+          <ImageUploader required files={photos} onChange={(f) => {
+            setPhotos(f);
+            setAiError('');
+            setAiSuggestionsAdded(false);
+            if (f.length) setPhotoError('');
+          }} rules={rules} disabled={locked} error={photoError} />
 
-          <fieldset className="space-y-3" disabled={busy}>
+          <section className="space-y-3 rounded-2xl border border-brand/20 bg-brand-soft/40 p-4" aria-labelledby="ai-analysis-heading">
+            <h2 id="ai-analysis-heading" className="flex items-center gap-2 text-sm font-semibold text-ink"><Sparkles className="h-4 w-4 text-brand" aria-hidden />Analyze with AI</h2>
+            <p className="text-xs leading-relaxed text-ink-muted">
+              Optional: when you click the button, only the first selected photo is sent to Google Gemini (free tier) for suggestions. Google may use free-tier submissions to improve its services. Review and edit suggestions before submitting; AI will not fill in your location.
+            </p>
+            <Button type="button" variant="secondary" loading={analyzePhoto.isPending}
+              disabled={!photos.length || !config.data!.aiAnalysisEnabled || busy}
+              onClick={() => {
+                setAiError('');
+                setAiSuggestionsAdded(false);
+                if (photos[0]) analyzePhoto.mutate(photos[0]);
+              }}>
+              Analyze with AI
+            </Button>
+            {!config.data!.aiAnalysisEnabled && <p className="text-xs text-ink-muted">AI analysis is not configured on this server. You can still submit your report normally.</p>}
+            {aiError && <Alert kind="error" title="AI analysis failed">{aiError}</Alert>}
+            {aiSuggestionsAdded && <Alert kind="success">Suggestions were added to the title, category, and description where available. Review and edit them before submitting.</Alert>}
+          </section>
+
+          <TextInput label="Hazard title" required maxLength={150} placeholder="e.g. Exposed wiring near the entrance" disabled={locked} error={errors.title?.message} {...register('title')} />
+          <SelectInput label="Hazard category" required disabled={locked} placeholder="Select a category" error={errors.categoryId?.message} options={(categories.data ?? []).map((c) => ({ value: c.id, label: c.name }))} {...register('categoryId')} />
+          <TextArea label="Description" required rows={5} maxLength={3000} disabled={locked} placeholder="What is the hazard, how severe does it look, and has anyone been affected?" error={errors.description?.message} hint={`${description.length}/3000`} {...register('description')} />
+
+          <fieldset className="space-y-3" disabled={locked}>
             <legend className="text-sm font-semibold text-ink">Location</legend>
             <Controller control={control} name="buildingId" render={() => (
-              <LocationSelect required disabled={busy} value={{ buildingId: watch('buildingId'), floorId: watch('floorId'), roomId: watch('roomId') }}
+              <LocationSelect required disabled={locked} value={{ buildingId: watch('buildingId'), floorId: watch('floorId'), roomId: watch('roomId') }}
                 errors={{ buildingId: errors.buildingId?.message, floorId: errors.floorId?.message, roomId: errors.roomId?.message }}
                 onChange={(v) => { (['buildingId', 'floorId', 'roomId'] as const).forEach((k) => setValue(k, v[k], { shouldValidate: !!errors[k] })); }} />
             )} />
           </fieldset>
-
-          <ImageUploader required files={photos} onChange={(f) => { setPhotos(f); if (f.length) setPhotoError(''); }} rules={rules} disabled={busy} error={photoError} />
 
           {busy && (
             <div role="status" aria-live="polite">
@@ -129,8 +171,8 @@ export default function SubmitHazardPage() {
           {formError && !busy && <Alert kind="error" title="Your report was not submitted">{formError}</Alert>}
 
           <div className="flex flex-wrap justify-end gap-2">
-            <Link to="/student/reports" className="btn btn-secondary" aria-disabled={busy}>Cancel</Link>
-            <Button type="submit" loading={busy}>Submit report</Button>
+            <Link to="/student/reports" className="btn btn-secondary" aria-disabled={locked}>Cancel</Link>
+            <Button type="submit" loading={busy} disabled={analyzePhoto.isPending}>Submit report</Button>
           </div>
         </Card>
 

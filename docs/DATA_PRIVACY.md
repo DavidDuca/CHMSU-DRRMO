@@ -30,6 +30,7 @@ The system collects **no** location tracking, GPS, contacts, or device identifie
 | Provider | What it receives | Note |
 |---|---|---|
 | Google | Sign-in (Google already holds the account) | Only an ID token is sent to our server |
+| Google Gemini API (optional) | The first selected hazard photo and active category names/IDs, only when the reporter clicks **Analyze with AI** | Gemini free-tier content may be used to improve Google's services. The analysis request is stateless; users can submit without using AI. |
 | MongoDB Atlas | The whole database | Choose the cluster region deliberately |
 | Cloudinary | Photo files | URLs are unguessable but not access-controlled; treat photos as visible to anyone who has the URL |
 | Resend or configured SMTP relay | Recipient addresses and email content | Needed to deliver mail |
@@ -73,7 +74,7 @@ HTTPS everywhere; httpOnly signed session cookies; role-based access enforced on
 ## 8. Privacy notice template (for the sign-in page or university website)
 
 > **Privacy notice: CHMSU Campus Hazard Reporting System.**
-> The CHMSU Disaster Risk Reduction and Management Office (DRRMO) `[address, contact]` processes your name, institutional email address, profile picture, Student ID number and the hazard reports you submit (including photos) to verify and respond to campus hazards, to keep you informed about your reports, and to send campus safety alerts. Verified hazards are shown to other students without your identity. Your data is accessible only to authorized DRRMO and system administrators, is stored with our service providers (`[Google, MongoDB Atlas, Cloudinary, Resend, hosting providers]`), and is kept for `[period]`; photos are deleted after `[period]`. You have the right to be informed, to access and correct your data, to object, and to request blocking or erasure. Contact our Data Protection Officer `[name, email, phone]`. You may also complain to the National Privacy Commission.
+> The CHMSU Disaster Risk Reduction and Management Office (DRRMO) `[address, contact]` processes your name, institutional email address, profile picture, Student ID number and the hazard reports you submit (including photos) to verify and respond to campus hazards, to keep you informed about your reports, and to send campus safety alerts. Verified hazards are shown to other students without your identity. If you choose **Analyze with AI**, the first selected photo and hazard category options are sent to Google Gemini's free tier to generate editable suggestions; Google may use free-tier submissions to improve its services. AI analysis is optional, does not determine your location, and does not submit your report. Your data is accessible only to authorized DRRMO and system administrators, is stored with our service providers (`[Google, Google Gemini, MongoDB Atlas, Cloudinary, Resend, hosting providers]`), and is kept for `[period]`; photos are deleted after `[period]`. You have the right to be informed, to access and correct your data, to object, and to request blocking or erasure. Contact our Data Protection Officer `[name, email, phone]`. You may also complain to the National Privacy Commission.
 
 ## 9. Open items for the university
 

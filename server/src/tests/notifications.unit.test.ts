@@ -8,6 +8,7 @@ import { esc, renderEmail } from '../services/email/templates';
 import { buildNotification, ReportCtx } from '../services/notifications/content';
 import { NodemailerProvider, ResendProvider, isPermanentResendError, isPermanentSmtpError } from '../services/email/provider';
 import { computeBackoffMs } from '../jobs/notificationWorker';
+import { env } from '../config/env';
 import { fakeUser, sessionCookie } from './helpers';
 
 const app = createApp();
@@ -40,11 +41,26 @@ describe('email templates', () => {
     for (const needle of ['CARLOS HILADO MEMORIAL STATE UNIVERSITY', 'HIGH SEVERITY', 'Structural Damage', 'Building One', '2nd Floor / Room 201', 'SAFETY ADVISORY', 'View hazard details', 'chmsu-logo.png', 'November 28, 2026']) {
       expect(html).toContain(needle);
     }
+    expect(html).toContain('<td class="email-brand-cell" width="48" style="width:48px;padding-right:14px"><img class="email-logo" src="http://localhost:5173/assets/chmsu-logo.png" width="48" height="48" alt="CHMSU" style="display:block;border:0;width:48px;height:48px"></td>');
     expect(b.link).toBe(`http://localhost:5173/student/hazards/${ctx.id}`);
     expect(html).toContain(b.link);
     expect(text).toContain('SAFETY ADVISORY');
     expect(text).toContain(b.link);
     expect(b.subject).toMatch(/High/);
+  });
+  it('uses narrow-screen styles to stack report details and expand the action button', () => {
+    const { html } = renderEmail({
+      heading: 'Hazard report received',
+      intro: 'DRRMO has received your report.',
+      details: [['Reference number', 'HZ-2026-000042'], ['Building / Floor / Room', 'A long location name that should wrap on a narrow screen']],
+      ctaLabel: 'Track this report',
+      ctaUrl: 'https://example.com/report',
+    }, 'Report received');
+    expect(html).toMatch(/@media only screen and \(max-width:480px\)/);
+    expect(html).toContain('.email-detail-label,.email-detail-value {display:block !important;width:100% !important;box-sizing:border-box !important}');
+    expect(html).toContain('.email-cta {display:block !important;padding:13px 16px !important;text-align:center !important}');
+    expect(html).toContain('class="email-detail-row"');
+    expect(html).toContain('word-break:break-word');
   });
   it('formats times in the configured campus timezone (Asia/Manila is UTC+8)', () => {
     const { html } = renderEmail(buildNotification({ type: 'campus_hazard_alert', report: ctx }).content, 's');
@@ -65,12 +81,13 @@ describe('email templates', () => {
 
 describe('retry backoff', () => {
   it('grows exponentially, is capped, and is jittered within +/-10%', () => {
-    expect(computeBackoffMs(1, () => 0.5)).toBe(60_000);
-    expect(computeBackoffMs(2, () => 0.5)).toBe(120_000);
-    expect(computeBackoffMs(3, () => 0.5)).toBe(240_000);
+    expect(computeBackoffMs(1, () => 0.5)).toBe(env.NOTIFICATION_RETRY_BASE_MS);
+    expect(computeBackoffMs(2, () => 0.5)).toBe(env.NOTIFICATION_RETRY_BASE_MS * 2);
+    expect(computeBackoffMs(3, () => 0.5)).toBe(env.NOTIFICATION_RETRY_BASE_MS * 4);
     expect(computeBackoffMs(30, () => 0.5)).toBe(6 * 60 * 60 * 1000);
-    expect(computeBackoffMs(1, () => 0)).toBe(54_000);
-    expect(computeBackoffMs(1, () => 1)).toBe(66_000);
+    expect(computeBackoffMs(30, () => 1)).toBe(6 * 60 * 60 * 1000);
+    expect(computeBackoffMs(1, () => 0)).toBe(Math.round(env.NOTIFICATION_RETRY_BASE_MS * 0.9));
+    expect(computeBackoffMs(1, () => 1)).toBe(Math.round(env.NOTIFICATION_RETRY_BASE_MS * 1.1));
   });
 });
 

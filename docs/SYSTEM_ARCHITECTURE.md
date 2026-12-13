@@ -2,7 +2,7 @@
 
 ## Overview
 
-A web application for reporting, verifying, publishing and resolving campus hazards at Carlos Hilado Memorial State University (DRRMO). Two portals (Student, DRRMO/Admin) share one REST API. Locations are chosen from dependent dropdowns (Building → Floor → Room); there are no maps, GPS, QR codes, AI detection, SMS, or native apps (out of scope by design).
+A web application for reporting, verifying, publishing and resolving campus hazards at Carlos Hilado Memorial State University (DRRMO). Two portals (Student, DRRMO/Admin) share one REST API. Locations are chosen from dependent dropdowns (Building → Floor → Room); there are no maps, GPS, QR codes, automatic AI detection, SMS, or native apps (out of scope by design). The report form has optional, user-triggered AI photo suggestions.
 
 ```
  Student / DRRMO browser (React SPA on Vercel)
@@ -18,6 +18,8 @@ A web application for reporting, verifying, publishing and resolving campus haza
   email queue)             kept in MongoDB)                                    │
                                                                                ▼
                                                           Resend or SMTP (Nodemailer)
+                                                               Optional
+                                                          Google Gemini API
 ```
 
 | Layer | Technology | Hosting |
@@ -27,6 +29,7 @@ A web application for reporting, verifying, publishing and resolving campus haza
 | Database | MongoDB (Atlas) | Atlas |
 | Images | Cloudinary (behind a `StorageProvider` interface) | Cloudinary |
 | Email | Resend or Nodemailer SMTP (behind an `EmailProvider` interface) | Resend or configured SMTP relay |
+| AI suggestions | Gemini 3.5 Flash-Lite; optional and called only by an explicit report-form action | Google AI Studio |
 | Sign-in | Google Identity Services (ID token verified on the server) | Google |
 
 ## Repository layout
@@ -95,13 +98,13 @@ workflow action ─► domain event ─► subscriber rules ─► Notification 
 * **Events, not coupling:** controllers emit events (`report.verified`, `hazard.published`, …); the notification module subscribes. Replacing or adding channels does not touch the workflow code.
 * **Rules:** the reporter is notified of each important change; DRRMO of new reports and of information provided; **every active, approved student** of a newly published hazard (once per hazard, even if withdrawn and republished), of a severity **increase** on a published hazard (configurable), and of its resolution. Unverified reports never trigger a campus alert.
 * **Never in the request:** campus alerts are queued as one row per student and sent in the background. Rows have unique `dedupeKey`s, so duplicates are impossible even under concurrency.
-* **Reliability:** workers claim rows atomically (any number of workers is safe), send up to 100 per API call at ≤ 2 calls/second by default, retry transient failures with exponential backoff (1 min doubling to 6 h, with jitter) up to `NOTIFICATION_MAX_ATTEMPTS`, fail permanent errors (bad address) immediately, recover rows abandoned by a crashed worker after 10 minutes, and skip recipients whose account was suspended after queuing. DRRMO sees every email's status, errors and campaign totals, and can retry failed ones.
+* **Reliability:** workers claim rows atomically (any number of workers is safe), send up to 100 per API call at ≤ 2 calls/second by default, retry transient failures with exponential backoff (15 seconds by default, doubling to 6 h with jitter) up to `NOTIFICATION_MAX_ATTEMPTS`, fail permanent errors (bad address) immediately, recover rows abandoned by a crashed worker after 10 minutes, and skip recipients whose account was suspended after queuing. SMTP connections also have bounded connection, greeting and socket timeouts. DRRMO sees every email's status, errors and campaign totals, and can retry failed ones.
 * **Provider swap:** implement `EmailProvider` (`send`, `sendMany`) and select it in `server/src/services/email/provider.ts`.
 * The same rows power the in-app notification inbox (the frontend refreshes the unread count every 60 s; there are no websockets).
 
 ## Images
 
-Photos upload through the API (multer, in memory; never the server's disk), are validated by **real file signature** (JPEG/PNG/WebP), count and size, streamed to Cloudinary, and only the URL and metadata are stored. If saving the report fails after upload, the uploaded images are deleted. A retention command deletes files for long-closed reports and marks them `purgedAt` (see `OPERATIONS.md`).
+Photos upload through the API (multer, in memory; never the server's disk), are validated by **real file signature** (JPEG/PNG/WebP), count and size, streamed to Cloudinary, and only the URL and metadata are stored. If saving the report fails after upload, the uploaded images are deleted. A retention command deletes files for long-closed reports and marks them `purgedAt` (see `OPERATIONS.md`). Separately, a reporter can explicitly send the first selected photo to Gemini for draft title/category/description suggestions; this endpoint is rate-limited, stateless, does not save the photo, and is disabled unless `GEMINI_API_KEY` is configured. The free tier may use submitted content to improve Google's services.
 
 ## Security controls
 

@@ -141,7 +141,7 @@ export interface FloorItem { id: string; buildingId: string; name: string; level
 export interface RoomItem { id: string; buildingId: string; floorId: string; name: string; isActive: boolean }
 export interface CategoryItem { id: string; name: string; description: string | null; isActive: boolean }
 export interface UnitItem { id: string; name: string; description: string | null; contactEmail: string | null; isActive: boolean }
-export interface UploadConfig { maxImages: number; maxImageSizeMb: number; allowedTypes: string[] }
+export interface UploadConfig { maxImages: number; maxImageSizeMb: number; allowedTypes: string[]; aiAnalysisEnabled: boolean }
 
 export interface AuditEntry { id: string; action: string; entityType: string; entityId: string | null; summary: string | null; actorEmail: string | null; actorRole: string | null; ip: string | null; createdAt: string }
 

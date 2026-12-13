@@ -34,6 +34,7 @@ const schema = z.object({
   MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
 
   GOOGLE_CLIENT_ID: z.string().default(''),
+  GEMINI_API_KEY: z.string().default(''),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_EXPIRES_IN: z.string().default('7d'),
   COOKIE_NAME: z.string().default('chmsu_session'),
@@ -71,6 +72,7 @@ const schema = z.object({
   NOTIFICATION_BATCH_SIZE: z.coerce.number().int().positive().default(100),
   NOTIFICATION_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   NOTIFICATION_POLL_INTERVAL_MS: z.coerce.number().int().positive().default(5000),
+  NOTIFICATION_RETRY_BASE_MS: z.coerce.number().int().positive().default(15000),
   EMAIL_RATE_PER_SECOND: z.coerce.number().positive().default(2),
   RUN_WORKER_IN_PROCESS: bool(true),
 

@@ -17,6 +17,7 @@ import { registerNotificationSubscribers } from '../services/notifications/subsc
 import { enqueueNotifications } from '../services/notifications/service';
 import { buildNotification } from '../services/notifications/content';
 import { LOCK_TIMEOUT_MS, requeueFailed, runWorkerOnce } from '../jobs/notificationWorker';
+import { env } from '../config/env';
 import { CSRF, PNG_BYTES, sessionCookie } from './helpers';
 
 const run = process.env.RUN_DB_TESTS === 'true';
@@ -215,7 +216,7 @@ describe.skipIf(!run)('notifications, worker and analytics (database)', () => {
       const first = await runWorkerOnce();
       expect(first).toMatchObject({ claimed: 1, retried: 1, sent: 0 });
       const n = (await Notification.findOne({ recipientEmail: 'gina@example.com' }))!;
-      expect(n.status).toBe('pending'); expect(n.attempts).toBe(1); expect(n.lastError).toMatch(/rate_limit/); expect(n.nextAttemptAt.getTime()).toBeGreaterThan(Date.now() + 30_000);
+      expect(n.status).toBe('pending'); expect(n.attempts).toBe(1); expect(n.lastError).toMatch(/rate_limit/); expect(n.nextAttemptAt.getTime()).toBeGreaterThan(Date.now() + env.NOTIFICATION_RETRY_BASE_MS * 0.9 - 1000);
       expect((await runWorkerOnce()).claimed).toBe(0); // not due yet
       await Notification.updateOne({ _id: n._id }, { nextAttemptAt: new Date() });
       expect((await runWorkerOnce()).sent).toBe(1);

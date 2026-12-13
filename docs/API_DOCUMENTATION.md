@@ -105,7 +105,7 @@ Rejecting a report closes it with `reviewOutcome: "rejected"` and a mandatory re
 ## Lookups (dropdown data)
 
 ### `GET /api/v1/lookups/config`
-**Auth:** Signed in. **Response:** `{ "maxImages": 5, "maxImageSizeMb": 5, "allowedTypes": ["image/jpeg","image/png","image/webp"] }`
+**Auth:** Signed in. **Response:** `{ "maxImages": 5, "maxImageSizeMb": 5, "allowedTypes": ["image/jpeg","image/png","image/webp"], "aiAnalysisEnabled": boolean }`
 
 ### `GET /api/v1/lookups/categories`
 **Auth:** Signed in. Active hazard categories. **Query:** `all=true` includes inactive ones (requires `config:manage`). **Response:** `[{ id, name, description, isActive }]`
@@ -125,6 +125,9 @@ Rejecting a report closes it with `reviewOutcome: "rejected"` and a mandatory re
 ---
 
 ## Student: reports
+
+### `POST /api/v1/reports/analyze`
+**Auth:** `report:submit`, signed in and approved. **Multipart:** one `photo` (JPEG/PNG/WebP; up to `MAX_IMAGE_SIZE_MB`). Rate limited to five requests per account per hour. When enabled with `GEMINI_API_KEY`, sends the photo to Gemini 3.5 Flash-Lite and returns editable `{ "title", "categoryId", "description" }` suggestions using active categories only; it never infers location. Requests are stateless and the endpoint does not save the photo. **Errors:** `400` missing/invalid photo · `403` not permitted · `429` analysis limit reached · `502` invalid provider response · `503` AI is not configured or temporarily unavailable.
 
 ### `POST /api/v1/reports`
 **Auth:** `report:submit` and permitted to file reports (rate limited). **Multipart** form:

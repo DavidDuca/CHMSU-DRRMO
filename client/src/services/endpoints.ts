@@ -27,7 +27,14 @@ export interface NewReport {
   title: string; categoryId: string; description: string; buildingId: string; floorId: string; roomId: string; photos: File[];
 }
 
+export interface HazardAnalysisSuggestions { title: string; categoryId: string; description: string }
+
 export const reportApi = {
+  analyzePhoto: (photo: File) => {
+    const fd = new FormData();
+    fd.append('photo', photo);
+    return data<HazardAnalysisSuggestions>(http.post('/reports/analyze', fd));
+  },
   submit: (r: NewReport, onProgress?: ProgressFn) => {
     const fd = new FormData();
     (['title', 'categoryId', 'description', 'buildingId', 'floorId', 'roomId'] as const).forEach((k) => fd.append(k, r[k]));

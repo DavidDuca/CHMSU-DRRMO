@@ -100,6 +100,9 @@ export class NodemailerProvider implements EmailProvider {
       requireTLS: config.requireTLS && !config.secure,
       pool: true,
       maxConnections: 5,
+      connectionTimeout: 20_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 60_000,
       ...(config.user ? { auth: { user: config.user, pass: config.pass } } : {}),
     });
   }

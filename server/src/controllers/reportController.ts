@@ -10,6 +10,9 @@ import { buildReportFilter, sortFor } from '../services/reportQuery';
 import { buildDetail, createReport } from '../services/reportService';
 import { REPORT_POPULATE, serializeOwner, serializePublic } from '../services/reportSerializers';
 import { loadOrThrow, provideInfo } from '../services/workflowService';
+import { generateHazardSuggestions } from '../services/hazardAnalysis';
+import { HazardCategory } from '../models/HazardCategory';
+import { MIME_BY_TYPE, detectImageType } from '../utils/imageValidation';
 
 const PUBLIC_STATUSES = ['verified', 'in_progress', 'resolved'];
 const publicScope = (): FilterQuery<HazardReportAttrs> => ({ publicationStatus: 'published', status: { $in: PUBLIC_STATUSES } });
@@ -30,6 +33,16 @@ export async function submitReport(req: Request, res: Response) {
   const input = parse(createReportSchema, req.body);
   const report = await createReport(req.user!, input, files, req);
   return ok(res, { id: String(report._id), referenceNumber: report.referenceNumber, submittedAt: report.serverTimestamp, status: report.status }, undefined, 201);
+}
+
+export async function analyzeHazardPhoto(req: Request, res: Response) {
+  const file = assertValidImages(req.file ? [req.file] : undefined, { min: 1 })[0];
+  const type = detectImageType(file.buffer);
+  if (!type) throw ApiError.badRequest(`"${file.originalname}" is not a valid JPEG, PNG, or WebP image.`);
+
+  const categories = await HazardCategory.find({ isActive: true }).select('_id name').lean();
+  const suggestions = await generateHazardSuggestions(file.buffer, MIME_BY_TYPE[type], categories.map((c) => ({ id: String(c._id), name: c.name })));
+  return ok(res, suggestions);
 }
 
 export async function listMine(req: Request, res: Response) {

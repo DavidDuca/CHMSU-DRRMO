@@ -25,6 +25,7 @@ describe.skipIf(!run)('system endpoints (database)', () => {
     const res = await request(app).get('/api/v1/lookups/config').set(as(student));
     expect(res.body.data).toMatchObject({ maxImages: 5, maxImageSizeMb: 5 });
     expect(res.body.data.allowedTypes).toContain('image/webp');
+    expect(typeof res.body.data.aiAnalysisEnabled).toBe('boolean');
     expect((await request(app).get('/api/v1/lookups/config')).status).toBe(401);
   });
 

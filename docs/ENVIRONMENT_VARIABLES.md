@@ -19,6 +19,7 @@ Secrets live **only** in environment variables (Render dashboard, Vercel dashboa
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `GOOGLE_CLIENT_ID` | **yes in production** | empty | Google OAuth **Web** client ID (same value as the frontend's `VITE_GOOGLE_CLIENT_ID`). The server checks the ID token's audience against it. |
+| `GEMINI_API_KEY` | no | empty | Optional server-side Google AI Studio key. Enables user-triggered hazard photo suggestions with Gemini 3.5 Flash-Lite; keep it secret and never put it in a `VITE_` variable. Free-tier requests may be used by Google to improve its services. |
 | `JWT_SECRET` | **yes** | none | Random string of **32+ characters** that signs session cookies. Generate with `openssl rand -hex 48`. Changing it signs everyone out. |
 | `JWT_EXPIRES_IN` | no | `7d` | Session lifetime (`12h`, `7d`, …). |
 | `COOKIE_NAME` | no | `chmsu_session` | Session cookie name. |
@@ -63,6 +64,7 @@ Secrets live **only** in environment variables (Render dashboard, Vercel dashboa
 | `NOTIFICATION_BATCH_SIZE` | no | `100` | Emails claimed per cycle. |
 | `NOTIFICATION_MAX_ATTEMPTS` | no | `5` | Attempts before an email is marked `failed` (retry later from the DRRMO Notifications page). |
 | `NOTIFICATION_POLL_INTERVAL_MS` | no | `5000` | Idle wait between cycles. |
+| `NOTIFICATION_RETRY_BASE_MS` | no | `15000` | Delay before the first retry of a transient email failure; retries double each time (with jitter), up to a six-hour cap. Lower this only if faster retries are more important than backing off during an SMTP outage. |
 | `EMAIL_RATE_PER_SECOND` | no | `2` | Maximum email API calls per second. Each call carries up to 100 emails. Resend's default limit is 2 requests per second; raise it only if your plan allows more. |
 
 ### Rate limiting
@@ -86,6 +88,9 @@ These are baked into the build at **build time**, so changing them requires a re
 | `VITE_GOOGLE_CLIENT_ID` | **yes** | Google OAuth Web client ID. Without it the sign-in page shows a configuration error (the build prints a warning). |
 
 No secret ever goes in a `VITE_` variable: everything with that prefix is visible to anyone who opens the site.
+
+### Optional AI photo analysis
+Set `GEMINI_API_KEY` on the server (for example, in Render's environment settings) to enable the optional **Analyze with AI** action. Create a key in [Google AI Studio](https://aistudio.google.com/apikey). The browser never receives the key. Without it, report submission continues to work and the AI action stays disabled. The endpoint uses Gemini 3.5 Flash-Lite, sends only the first selected photo after the user clicks, and is limited to five analyses per account per hour. Free-tier image submissions may be used by Google to improve its services; see `DATA_PRIVACY.md` and the notice shown beside the action.
 
 ## Generating secrets
 ```bash

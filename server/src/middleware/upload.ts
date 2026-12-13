@@ -4,7 +4,7 @@ import { ApiError } from '../utils/ApiError';
 import { ALLOWED_MIME_TYPES, detectImageType } from '../utils/imageValidation';
 
 /** Memory storage: files are streamed to Cloudinary, never written to Render's ephemeral disk. */
-export const uploadPhotos = multer({
+const photoUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: env.MAX_IMAGE_SIZE_MB * 1024 * 1024, files: env.MAX_IMAGES_PER_REPORT },
   fileFilter(_req, file, cb) {
@@ -13,7 +13,10 @@ export const uploadPhotos = multer({
     }
     cb(null, true);
   },
-}).array('photos', env.MAX_IMAGES_PER_REPORT);
+});
+
+export const uploadPhotos = photoUpload.array('photos', env.MAX_IMAGES_PER_REPORT);
+export const uploadPhoto = photoUpload.single('photo');
 
 /** Second line of defence: verify the real file signature matches an allowed image type. */
 export function assertValidImages(files: Express.Multer.File[] | undefined, opts: { min: number }): Express.Multer.File[] {

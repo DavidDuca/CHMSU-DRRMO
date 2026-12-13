@@ -9,10 +9,10 @@ import { EmailMessage, MAX_BATCH, SendOutcome, getEmailProvider } from '../servi
 export const LOCK_TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_BACKOFF_MS = 6 * 60 * 60 * 1000;
 
-/** Exponential backoff: 1m, 2m, 4m ... capped at 6h, with +/-10% jitter so retries do not synchronize. */
+/** Exponential backoff: 15s, 30s, 1m ... capped at 6h, with +/-10% jitter so retries do not synchronize. */
 export function computeBackoffMs(attempt: number, random: () => number = Math.random): number {
-  const base = Math.min(MAX_BACKOFF_MS, 60_000 * 2 ** Math.max(0, attempt - 1));
-  return Math.round(base * (0.9 + random() * 0.2));
+  const base = Math.min(MAX_BACKOFF_MS, env.NOTIFICATION_RETRY_BASE_MS * 2 ** Math.max(0, attempt - 1));
+  return Math.min(MAX_BACKOFF_MS, Math.round(base * (0.9 + random() * 0.2)));
 }
 
 export interface RunSummary {

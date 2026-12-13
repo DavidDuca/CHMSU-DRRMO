@@ -11,7 +11,12 @@ import { logAudit } from '../services/audit';
 
 /** Upload limits for the submit form (single source of truth: the server's environment). */
 export async function uploadConfig(_req: Request, res: Response) {
-  return ok(res, { maxImages: env.MAX_IMAGES_PER_REPORT, maxImageSizeMb: env.MAX_IMAGE_SIZE_MB, allowedTypes: ALLOWED_MIME_TYPES });
+  return ok(res, {
+    maxImages: env.MAX_IMAGES_PER_REPORT,
+    maxImageSizeMb: env.MAX_IMAGE_SIZE_MB,
+    allowedTypes: ALLOWED_MIME_TYPES,
+    aiAnalysisEnabled: Boolean(env.GEMINI_API_KEY),
+  });
 }
 
 const blank = (v: unknown) => (v === '' || v === null ? undefined : v);
