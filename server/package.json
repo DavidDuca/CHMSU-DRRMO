@@ -16,6 +16,7 @@
     "seed": "tsx src/scripts/seed.ts",
     "create-admin": "tsx src/scripts/createAdmin.ts",
     "send-test-email": "tsx src/scripts/sendTestEmail.ts",
+    "gmail-oauth": "tsx src/scripts/authorizeGmailSender.ts",
     "preview-emails": "tsx src/scripts/previewEmails.ts",
     "purge-images": "tsx src/scripts/purgeImages.ts",
     "docs:schema": "tsx src/scripts/generateSchemaDocs.ts",

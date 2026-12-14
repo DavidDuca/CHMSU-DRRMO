@@ -54,7 +54,7 @@ Optional but recommended: set `ALLOWED_EMAIL_DOMAINS` on Render (e.g. `chmsu.edu
 
 You will test the credentials in Section 5.
 
-## 4. Email provider (Resend or SMTP/Nodemailer)
+## 4. Email provider (Resend, Gmail API, or SMTP/Nodemailer)
 
 ### Resend
 1. Create an account at resend.com.
@@ -66,9 +66,21 @@ You will test the credentials in Section 5.
 ### SMTP alternative (Nodemailer)
 Set `EMAIL_PROVIDER=nodemailer`, `SMTP_HOST`, and `EMAIL_FROM` in the server environment. `SMTP_PORT` defaults to 587; port 465 defaults to implicit TLS. For other ports, STARTTLS is required by default. Set both `SMTP_USER` and `SMTP_PASS` if the relay requires authentication. The SMTP relay must accept the configured sender. Keep these values private and check the relay's sending limits before enabling campus-wide alerts.
 
+### Gmail API alternative (demo and small-volume use)
+The Gmail API sends over HTTPS, so it works on hosts that block outbound SMTP. It does not need a custom domain, but mail comes from a dedicated Gmail mailbox. This is a demo route, not a bulk campus-mail service: consumer Gmail may block sending after more than 500 emails in a day. Google classifies `gmail.send` as a sensitive OAuth scope, and refresh tokens for an external app left in **Testing** expire after 7 days.
+
+1. Create or choose a Gmail mailbox used only for system notifications.
+2. In Google Cloud, create a **separate project** for the sender (do not reuse the student sign-in OAuth app), enable the **Gmail API**, configure the OAuth consent screen as **External / Testing**, and add the sender mailbox as a test user. Add the `https://www.googleapis.com/auth/gmail.send` scope. The sender mailbox—not students—grants this permission.
+3. Create a **Web application** OAuth client and add this exact authorized redirect URI: `http://localhost:3001/oauth2callback`.
+4. Put the OAuth client ID and secret in local `server/.env` as `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET`. Run `npm run gmail-oauth --workspace server`, open the printed Google URL, and authorize the dedicated sender mailbox. The local callback prints a refresh token; copy it directly to Render as `GMAIL_REFRESH_TOKEN`. Never commit it or share it.
+5. In Render → Environment set `EMAIL_PROVIDER=gmail-api`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER_EMAIL` (the mailbox that authorized the app), and optionally `GMAIL_SENDER_NAME` / `EMAIL_REPLY_TO`. Do not set `EMAIL_FROM` for this provider. Save and redeploy.
+6. Test with `npm run send-test-email --workspace server -- you@example.com`. In Testing mode, repeat the local authorization and update Render's refresh token at least every 7 days. Publishing the OAuth app for longer-lived use may require Google's sensitive-scope verification.
+
+See Google's [Gmail API send guide](https://developers.google.com/workspace/gmail/api/guides/sending), [OAuth refresh-token expiration rules](https://developers.google.com/identity/protocols/oauth2#expiration), and [Gmail sending limits](https://support.google.com/mail/answer/22839).
+
 ### Turning email ON (and why it may look "not working")
 
-Emails are only **sent** when the server runs with `EMAIL_PROVIDER=resend` or `EMAIL_PROVIDER=nodemailer`. In `console` mode (the local-development default, and the temporary setting used to get a first deployment running without a domain) the server **only writes each email to its log, and nothing is delivered**. The DRRMO dashboard and the Notifications page show an orange **"Emails are NOT being delivered"** banner while the server is in that mode.
+Emails are only **sent** when the server runs with `EMAIL_PROVIDER=resend`, `EMAIL_PROVIDER=nodemailer`, or `EMAIL_PROVIDER=gmail-api`. In `console` mode (the local-development default, and the temporary setting used to get a first deployment running without a domain) the server **only writes each email to its log, and nothing is delivered**. The DRRMO dashboard and the Notifications page show an orange **"Emails are NOT being delivered"** banner while the server is in that mode.
 
 To turn it on:
 1. Resend account → **verify a domain** you control (Section 4, step 2). Until a domain is verified, Resend delivers only to the email address of your own Resend account, so students would never receive anything.
@@ -77,6 +89,8 @@ To turn it on:
 4. Watch **DRRMO → Notifications → Email delivery**: rows should turn **sent**. Failed rows show the provider's error and can be retried.
 
 For Nodemailer, set `EMAIL_PROVIDER=nodemailer`, `SMTP_HOST`, `SMTP_PORT` (if not 587), `SMTP_SECURE` (if needed), `SMTP_USER` / `SMTP_PASS` (if authentication is required), and `EMAIL_FROM` in the server environment, then redeploy. Test it with the same `send-test-email` command; it uses whichever provider is selected.
+
+For Gmail API, complete the steps above and test with the same `send-test-email` command. It avoids SMTP port blocks but is subject to the sender account's daily limits and 7-day token expiry while the OAuth app remains in Testing.
 
 *Testing before you own a domain:* set `EMAIL_FROM="CHMSU DRRMO <onboarding@resend.dev>"`. Resend then delivers **only to your own account's email**, which is enough to see the whole pipeline work (sign in with that same email for your test student/DRRMO accounts). Every other recipient's email will show as **failed** until a real domain is verified.
 
@@ -128,8 +142,8 @@ npm run seed --workspace server           # safe to run again: it never creates 
 | `ALLOWED_EMAIL_DOMAINS` | e.g. `chmsu.edu.ph` (recommended) |
 | `BOOTSTRAP_ADMIN_EMAILS` | the Google email of the first administrator (Section 8) |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | from Section 3 |
-| `EMAIL_PROVIDER` | `resend` or `nodemailer` (**production refuses to start with `console`**) |
-| `RESEND_API_KEY`, or `SMTP_HOST` and optional SMTP credentials; `EMAIL_FROM` | from Section 4 |
+| `EMAIL_PROVIDER` | `resend`, `nodemailer`, or `gmail-api` (**production refuses to start with `console`**) |
+| `RESEND_API_KEY`, SMTP settings, or Gmail OAuth settings; `EMAIL_FROM` for Resend/SMTP | from Section 4 |
 | `RUN_WORKER_IN_PROCESS` | `true` (the web service sends the emails). For production use a **Background Worker** instead: uncomment it in `render.yaml` (start command `npm run start:worker --workspace server`) and set this to `false`. |
 
 **Production CORS** is configured by `CLIENT_URL` (plus optional `CORS_EXTRA_ORIGINS`): only those origins can call the API. If a website is not listed, the API answers `403`.

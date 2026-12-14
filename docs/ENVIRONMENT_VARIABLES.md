@@ -40,10 +40,10 @@ Secrets live **only** in environment variables (Render dashboard, Vercel dashboa
 | `MAX_IMAGE_SIZE_MB` | no | `5` | Size limit per photo (also limits the form). |
 | `IMAGE_RETENTION_DAYS` | no | empty | Default for `npm run purge-images`: days after a report is **closed** before its photos are deleted. |
 
-### Email (Resend or SMTP/Nodemailer)
+### Email (Resend, Gmail API, or SMTP/Nodemailer)
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `EMAIL_PROVIDER` | A real provider in production | `console` | `resend` uses Resend; `nodemailer` sends through an SMTP server; `console` only logs emails. **Production refuses to start with `console`** unless `ALLOW_CONSOLE_EMAIL=true`, so alerts are never silently dropped. |
+| `EMAIL_PROVIDER` | A real provider in production | `console` | `resend` uses Resend; `nodemailer` uses SMTP; `gmail-api` sends through Gmail over HTTPS; `console` only logs emails. **Production refuses to start with `console`** unless `ALLOW_CONSOLE_EMAIL=true`, so alerts are never silently dropped. |
 | `ALLOW_CONSOLE_EMAIL` | no | `false` | Escape hatch for a staging site that must not send real mail. |
 | `RESEND_API_KEY` | **yes with `resend`** | empty | Resend API key. Secret. |
 | `SMTP_HOST` | **yes with `nodemailer`** | empty | SMTP server hostname. |
@@ -52,7 +52,12 @@ Secrets live **only** in environment variables (Render dashboard, Vercel dashboa
 | `SMTP_REQUIRE_TLS` | no | `true` | Require STARTTLS when implicit TLS is off. Set `false` only for a trusted relay that cannot use TLS. |
 | `SMTP_USER` | no | empty | SMTP username. Set together with `SMTP_PASS`; both may be omitted for an unauthenticated relay. |
 | `SMTP_PASS` | no | empty | SMTP password. Secret. Must be set together with `SMTP_USER`. |
-| `EMAIL_FROM` | **yes with a real provider** | `CHMSU DRRMO <noreply@example.com>` | Sender accepted by your Resend domain or SMTP relay, e.g. `CHMSU DRRMO <noreply@your-domain>`. |
+| `GMAIL_CLIENT_ID` | **yes with `gmail-api`** | empty | OAuth client ID for a separate sender-only Google OAuth app. |
+| `GMAIL_CLIENT_SECRET` | **yes with `gmail-api`** | empty | OAuth client secret. Secret; never reuse the student sign-in client. |
+| `GMAIL_REFRESH_TOKEN` | **yes with `gmail-api`** | empty | Sender mailbox refresh token generated locally with `npm run gmail-oauth --workspace server`. Secret. In OAuth Testing mode, it expires after 7 days and must be renewed. |
+| `GMAIL_SENDER_EMAIL` | **yes with `gmail-api`** | empty | Gmail address authorized for sending; use the same mailbox that granted the refresh token. |
+| `GMAIL_SENDER_NAME` | no | `CHMSU DRRMO` | Display name shown in the Gmail sender header. |
+| `EMAIL_FROM` | **yes with `resend` or `nodemailer`** | `CHMSU DRRMO <noreply@example.com>` | Sender accepted by your Resend domain or SMTP relay, e.g. `CHMSU DRRMO <noreply@your-domain>`. Gmail API uses `GMAIL_SENDER_EMAIL` and `GMAIL_SENDER_NAME` instead. |
 | `EMAIL_REPLY_TO` | no | empty | Optional reply-to address. |
 | `EMAIL_LOGO_URL` | no | `CLIENT_URL/assets/chmsu-logo.png` | Absolute logo URL used in emails. |
 | `APP_TIMEZONE` | no | `Asia/Manila` | Timezone for dates in emails and monthly analytics. |
@@ -65,7 +70,7 @@ Secrets live **only** in environment variables (Render dashboard, Vercel dashboa
 | `NOTIFICATION_MAX_ATTEMPTS` | no | `5` | Attempts before an email is marked `failed` (retry later from the DRRMO Notifications page). |
 | `NOTIFICATION_POLL_INTERVAL_MS` | no | `5000` | Idle wait between cycles. |
 | `NOTIFICATION_RETRY_BASE_MS` | no | `15000` | Delay before the first retry of a transient email failure; retries double each time (with jitter), up to a six-hour cap. Lower this only if faster retries are more important than backing off during an SMTP outage. |
-| `EMAIL_RATE_PER_SECOND` | no | `2` | Maximum email API calls per second. Each call carries up to 100 emails. Resend's default limit is 2 requests per second; raise it only if your plan allows more. |
+| `EMAIL_RATE_PER_SECOND` | no | `2` | Provider request rate. Resend batches can carry up to 100 emails per request; Gmail API sends one email per request and spaces sends at this rate. |
 
 ### Rate limiting
 | Variable | Required | Default | Description |
@@ -76,7 +81,7 @@ Secrets live **only** in environment variables (Render dashboard, Vercel dashboa
 | `REPORT_RATE_LIMIT_MAX` | no | `20` | Report submissions per user per hour. |
 
 ### Startup safety checks
-The server will not start when: `JWT_SECRET` is shorter than 32 characters · `COOKIE_SAMESITE=none` without `COOKIE_SECURE=true` · production without `GOOGLE_CLIENT_ID` · production with `EMAIL_PROVIDER=console` (unless overridden) · `EMAIL_PROVIDER=resend` without `RESEND_API_KEY` · `EMAIL_PROVIDER=nodemailer` without `SMTP_HOST` or with only one of `SMTP_USER` / `SMTP_PASS` · `MONGODB_URI` missing.
+The server will not start when: `JWT_SECRET` is shorter than 32 characters · `COOKIE_SAMESITE=none` without `COOKIE_SECURE=true` · production without `GOOGLE_CLIENT_ID` · production with `EMAIL_PROVIDER=console` (unless overridden) · `EMAIL_PROVIDER=resend` without `RESEND_API_KEY` · `EMAIL_PROVIDER=nodemailer` without `SMTP_HOST` or with only one of `SMTP_USER` / `SMTP_PASS` · `EMAIL_PROVIDER=gmail-api` without its client ID, secret, refresh token, or sender email · `MONGODB_URI` missing.
 
 ## Frontend (`client`) on Vercel
 

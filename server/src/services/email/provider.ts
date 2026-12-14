@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { OAuth2Client } from 'google-auth-library';
 import nodemailer from 'nodemailer';
 import { Resend } from 'resend';
 import { env } from '../../config/env';
@@ -18,7 +19,7 @@ export type SendOutcome = { ok: true; id: string } | { ok: false; permanent: boo
 export interface EmailProvider {
   readonly name: string;
   send(message: EmailMessage): Promise<SendOutcome>;
-  /** Sends up to MAX_BATCH messages efficiently. Result order matches input order. */
+  /** Sends up to MAX_BATCH messages. Result order matches input order. */
   sendMany(messages: EmailMessage[]): Promise<SendOutcome[]>;
 }
 
@@ -132,6 +133,179 @@ export class NodemailerProvider implements EmailProvider {
   }
 }
 
+export function isPermanentGmailApiError(status: number, reason?: string): boolean {
+  if (status === 400 || status === 401) return true;
+  if (status === 403) {
+    return !['rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded', 'quotaExceeded'].includes(reason ?? '');
+  }
+  return status >= 400 && status < 500 && status !== 429;
+}
+
+interface GmailApiProviderConfig {
+  clientId: string;
+  clientSecret: string;
+  refreshToken: string;
+  senderEmail: string;
+  senderName: string;
+  replyTo?: string;
+  ratePerSecond: number;
+}
+
+interface GmailTokenSource {
+  getAccessToken(): Promise<{ token?: string | null }>;
+}
+
+interface GmailApiError {
+  message?: string;
+  status?: string;
+  errors?: Array<{ reason?: string }>;
+}
+
+interface GmailApiResponse {
+  id?: string;
+  error?: GmailApiError;
+}
+
+function encodeHeader(value: string): string {
+  return `=?UTF-8?B?${Buffer.from(value, 'utf8').toString('base64')}?=`;
+}
+
+function wrapBase64(value: string): string {
+  return value.match(/.{1,76}/g)?.join('\r\n') ?? '';
+}
+
+function safeHeader(value: string): string {
+  if (/[\r\n]/.test(value)) throw new Error('Email header contains an invalid line break');
+  return value;
+}
+
+function buildGmailRaw(message: EmailMessage, config: Pick<GmailApiProviderConfig, 'senderEmail' | 'senderName' | 'replyTo'>): string {
+  const boundary = `chmsu-${randomBytes(16).toString('hex')}`;
+  const headers = [
+    `From: ${encodeHeader(safeHeader(config.senderName))} <${safeHeader(config.senderEmail)}>`,
+    `To: ${safeHeader(message.to)}`,
+    `Subject: ${encodeHeader(safeHeader(message.subject))}`,
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+  ];
+  const replyTo = message.replyTo ?? config.replyTo;
+  if (replyTo) headers.splice(2, 0, `Reply-To: ${safeHeader(replyTo)}`);
+
+  const text = wrapBase64(Buffer.from(message.text, 'utf8').toString('base64'));
+  const html = wrapBase64(Buffer.from(message.html, 'utf8').toString('base64'));
+  return [
+    ...headers,
+    '',
+    `--${boundary}`,
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    text,
+    `--${boundary}`,
+    'Content-Type: text/html; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    html,
+    `--${boundary}--`,
+    '',
+  ].join('\r\n');
+}
+
+function gmailErrorMessage(error: GmailApiError | undefined, fallback: string): string {
+  return (error?.message ?? fallback).replace(/[\r\n]/g, ' ').slice(0, 500);
+}
+
+export class GmailApiProvider implements EmailProvider {
+  readonly name = 'gmail-api';
+  private tokenSource: GmailTokenSource;
+  private fetcher: typeof fetch;
+
+  constructor(
+    private config: GmailApiProviderConfig = {
+      clientId: env.GMAIL_CLIENT_ID,
+      clientSecret: env.GMAIL_CLIENT_SECRET,
+      refreshToken: env.GMAIL_REFRESH_TOKEN,
+      senderEmail: env.GMAIL_SENDER_EMAIL,
+      senderName: env.GMAIL_SENDER_NAME,
+      replyTo: env.EMAIL_REPLY_TO,
+      ratePerSecond: env.EMAIL_RATE_PER_SECOND,
+    },
+    tokenSource?: GmailTokenSource,
+    fetcher: typeof fetch = fetch,
+  ) {
+    if (!config.clientId || !config.clientSecret || !config.refreshToken) {
+      throw new Error('GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, and GMAIL_REFRESH_TOKEN are required when EMAIL_PROVIDER=gmail-api');
+    }
+    if (!/^[^\s@<>]+@[^\s@<>]+$/.test(config.senderEmail)) {
+      throw new Error('GMAIL_SENDER_EMAIL must be the authorized Gmail sender address when EMAIL_PROVIDER=gmail-api');
+    }
+    if (!config.senderName || /[\r\n]/.test(config.senderName) || !Number.isFinite(config.ratePerSecond) || config.ratePerSecond <= 0) {
+      throw new Error('GMAIL_SENDER_NAME and a positive EMAIL_RATE_PER_SECOND are required when EMAIL_PROVIDER=gmail-api');
+    }
+
+    if (tokenSource) {
+      this.tokenSource = tokenSource;
+    } else {
+      const client = new OAuth2Client(config.clientId, config.clientSecret);
+      client.setCredentials({ refresh_token: config.refreshToken });
+      this.tokenSource = client;
+    }
+    this.fetcher = fetcher;
+  }
+
+  private async sendOne(message: EmailMessage): Promise<SendOutcome> {
+    if ([message.to, message.subject, message.replyTo ?? this.config.replyTo ?? ''].some((value) => /[\r\n]/.test(value))) {
+      return { ok: false, permanent: true, error: 'gmail-api: email header contains an invalid line break' };
+    }
+    try {
+      const accessToken = (await this.tokenSource.getAccessToken()).token;
+      if (!accessToken) throw new Error('Google OAuth did not return an access token');
+
+      const response = await this.fetcher('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ raw: Buffer.from(buildGmailRaw(message, this.config), 'utf8').toString('base64url') }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      const body = await response.json() as GmailApiResponse;
+      if (!response.ok) {
+        const reason = body.error?.errors?.[0]?.reason ?? body.error?.status;
+        return {
+          ok: false,
+          permanent: isPermanentGmailApiError(response.status, reason),
+          error: `gmail-api (${response.status}): ${gmailErrorMessage(body.error, response.statusText)}`,
+        };
+      }
+      if (!body.id) return { ok: false, permanent: false, error: 'gmail-api: response did not include a message id' };
+      return { ok: true, id: body.id };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const status = typeof err === 'object' && err !== null && 'response' in err
+        ? (err as { response?: { status?: number } }).response?.status
+        : undefined;
+      return {
+        ok: false,
+        permanent: status === 400 || status === 401,
+        error: `gmail-api: ${message.replace(/[\r\n]/g, ' ').slice(0, 500)}`,
+      };
+    }
+  }
+
+  send(message: EmailMessage): Promise<SendOutcome> {
+    return this.sendOne(message);
+  }
+
+  async sendMany(messages: EmailMessage[]): Promise<SendOutcome[]> {
+    const outcomes: SendOutcome[] = [];
+    const gap = Math.ceil(1000 / this.config.ratePerSecond);
+    for (let i = 0; i < messages.length; i += 1) {
+      if (i > 0) await new Promise((resolve) => setTimeout(resolve, gap));
+      outcomes.push(await this.sendOne(messages[i]));
+    }
+    return outcomes;
+  }
+}
+
 export class ResendProvider implements EmailProvider {
   readonly name = 'resend';
   private client: Resend;
@@ -203,6 +377,8 @@ export function getEmailProvider(): EmailProvider {
       return (active = new ResendProvider());
     case 'nodemailer':
       return (active = new NodemailerProvider());
+    case 'gmail-api':
+      return (active = new GmailApiProvider());
     case 'console':
       return (active = new ConsoleProvider());
   }

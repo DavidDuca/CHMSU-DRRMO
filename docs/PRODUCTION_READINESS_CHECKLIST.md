@@ -49,7 +49,7 @@
 | ☐ | Atlas: dedicated app user, tier **M10+ with backups** for production, region near Render |
 | ☐ | Google: OAuth client with the exact site origin; consent screen published (External) with privacy-policy link |
 | ☐ | Cloudinary credentials work (`npm run test-storage`) |
-| ☐ | Selected email provider (Resend or SMTP): credentials configured, test email delivered (`npm run send-test-email`), and campus alert not landing in spam (SPF/DKIM for the configured sending domain) |
+| ☐ | Selected email provider: credentials configured and test email delivered (`npm run send-test-email`); Gmail API is only for small demos (Testing-mode token renewal and daily sending limits apply) |
 | ☐ | Render: paid instance (no sleeping), health check path set, dedicated worker if you want mail delivery independent of web restarts |
 | ☐ | `CLIENT_URL` equals the real website origin; `COOKIE_SECURE=true`; `COOKIE_SAMESITE` matches your option |
 | ☐ | Replace the **placeholder** buildings/rooms and review categories and responsible units |

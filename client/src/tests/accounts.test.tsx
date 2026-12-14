@@ -145,16 +145,22 @@ describe('Users screen', () => {
 });
 
 describe('email mode warning', () => {
-  const summary = (emailProvider: 'console' | 'resend' | 'nodemailer') => ({ emailProvider, counts: { pending: 0, processing: 0, sent: 0, failed: 0, cancelled: 0 }, campaigns: [] });
+  const summary = (emailProvider: 'console' | 'resend' | 'nodemailer' | 'gmail-api') => ({ emailProvider, counts: { pending: 0, processing: 0, sent: 0, failed: 0, cancelled: 0 }, campaigns: [] });
   it('warns that nothing is delivered when the server only logs emails', async () => {
     vi.mocked(staffApi.deliverySummary).mockResolvedValue(summary('console'));
     renderWithProviders(<EmailModeWarning />);
     expect(await screen.findByText(/emails are not being delivered/i)).toBeInTheDocument();
-    expect(screen.getByText(/EMAIL_PROVIDER=resend/)).toBeInTheDocument();
-    expect(screen.getByText(/EMAIL_PROVIDER=nodemailer/)).toBeInTheDocument();
+    expect(screen.getByText(/EMAIL_PROVIDER=gmail-api/)).toBeInTheDocument();
+    expect(screen.getByText(/expire after 7 days/i)).toBeInTheDocument();
   });
   it('shows nothing when real email is on', async () => {
     vi.mocked(staffApi.deliverySummary).mockResolvedValue(summary('resend'));
+    renderWithProviders(<EmailModeWarning />);
+    await waitFor(() => expect(staffApi.deliverySummary).toHaveBeenCalled());
+    expect(screen.queryByText(/not being delivered/i)).not.toBeInTheDocument();
+  });
+  it('does not warn when Gmail API delivery is enabled', async () => {
+    vi.mocked(staffApi.deliverySummary).mockResolvedValue(summary('gmail-api'));
     renderWithProviders(<EmailModeWarning />);
     await waitFor(() => expect(staffApi.deliverySummary).toHaveBeenCalled());
     expect(screen.queryByText(/not being delivered/i)).not.toBeInTheDocument();

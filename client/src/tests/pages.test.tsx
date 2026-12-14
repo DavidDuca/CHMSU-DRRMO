@@ -125,8 +125,8 @@ describe('Submit hazard form', () => {
   it('keeps reporting available while disabling AI when the server has no Gemini key', () => {
     mockLookupConfig.aiAnalysisEnabled = false;
     renderWithProviders(<SubmitHazardPage />);
-    expect(screen.getByRole('button', { name: /analyze with ai/i })).toBeDisabled();
-    expect(screen.getByText(/AI analysis is not configured on this server/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Analyze the Hazard with AI' })).toBeDisabled();
+    expect(screen.queryByText(/AI analysis is not configured on this server/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /submit report/i })).toBeEnabled();
   });
 
@@ -138,22 +138,25 @@ describe('Submit hazard form', () => {
       categoryId: 'c1',
       description: 'Exposed electrical wires are visible beside the doorway.',
     });
-    const { container } = renderWithProviders(<SubmitHazardPage />);
+    renderWithProviders(<SubmitHazardPage />);
     const photoLabel = screen.getByText('Photo evidence');
-    const aiHeading = screen.getByRole('heading', { name: /analyze with ai/i });
+    const aiButton = screen.getByRole('button', { name: 'Analyze the Hazard with AI' });
     const title = screen.getByLabelText(/hazard title/i);
-    expect(photoLabel.compareDocumentPosition(aiHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(aiHeading.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(aiButton).toBeDisabled();
+    expect(photoLabel.compareDocumentPosition(aiButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(aiButton.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await u.upload(screen.getByLabelText(/photo evidence/i), photo);
-    await u.click(screen.getByRole('button', { name: /analyze with ai/i }));
+    expect(aiButton).toBeEnabled();
+    await u.click(aiButton);
     await waitFor(() => expect(title).toHaveValue('Exposed wiring by doorway'));
     expect(screen.getByLabelText(/hazard category/i)).toHaveValue('c1');
     expect(screen.getByLabelText(/^description/i)).toHaveValue('Exposed electrical wires are visible beside the doorway.');
     expect(screen.getByLabelText(/^building/i)).toHaveValue('');
     expect(reportApi.analyzePhoto).toHaveBeenCalledWith(photo);
     expect(reportApi.submit).not.toHaveBeenCalled();
-    expect(container.querySelector('form')).toHaveTextContent(/Google may use free-tier submissions/i);
+    expect(aiButton).toHaveAttribute('title', 'AI scans the first uploaded photo to suggest hazard details.');
+    expect(screen.queryByText(/Google may use free-tier submissions/i)).not.toBeInTheDocument();
   });
 
   it('requires a photo even when every other field is valid', async () => {

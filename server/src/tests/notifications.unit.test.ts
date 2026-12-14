@@ -6,7 +6,7 @@ import { User } from '../models/User';
 import { NOTIFICATION_TYPES } from '../config/constants';
 import { esc, renderEmail } from '../services/email/templates';
 import { buildNotification, ReportCtx } from '../services/notifications/content';
-import { NodemailerProvider, ResendProvider, isPermanentResendError, isPermanentSmtpError } from '../services/email/provider';
+import { GmailApiProvider, NodemailerProvider, ResendProvider, isPermanentGmailApiError, isPermanentResendError, isPermanentSmtpError } from '../services/email/provider';
 import { computeBackoffMs } from '../jobs/notificationWorker';
 import { env } from '../config/env';
 import { fakeUser, sessionCookie } from './helpers';
@@ -163,6 +163,70 @@ describe('Nodemailer provider', () => {
   it('requires a host and paired SMTP credentials', () => {
     expect(() => new NodemailerProvider({ ...config, host: '' })).toThrow(/SMTP_HOST/);
     expect(() => new NodemailerProvider({ ...config, pass: '' })).toThrow(/SMTP_USER and SMTP_PASS/);
+  });
+});
+
+describe('Gmail API provider', () => {
+  const msg = (to: string) => ({ to, subject: 'Report received ✓', html: '<p>h</p>', text: 't' });
+  const config = {
+    clientId: 'client-id',
+    clientSecret: 'client-secret',
+    refreshToken: 'refresh-token',
+    senderEmail: 'sender@gmail.com',
+    senderName: 'CHMSU DRRMO',
+    replyTo: 'help@example.com',
+    ratePerSecond: 1000,
+  };
+  const tokenSource = { getAccessToken: vi.fn().mockResolvedValue({ token: 'access-token' }) };
+
+  it('sends an RFC 2822 MIME message through Gmail API and maps the message id', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ id: 'gmail-message-1' }), { status: 200 }));
+    const provider = new GmailApiProvider(config, tokenSource, fetcher);
+
+    expect(await provider.send(msg('a@b.com'))).toEqual({ ok: true, id: 'gmail-message-1' });
+    expect(fetcher).toHaveBeenCalledWith(
+      'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ authorization: 'Bearer access-token' }),
+      }),
+    );
+    const request = fetcher.mock.calls[0][1];
+    const raw = JSON.parse(String(request?.body)).raw;
+    const mime = Buffer.from(raw, 'base64url').toString('utf8');
+    expect(mime).toContain(`From: =?UTF-8?B?${Buffer.from('CHMSU DRRMO').toString('base64')}?= <sender@gmail.com>`);
+    expect(mime).toContain('To: a@b.com');
+    expect(mime).toContain('Reply-To: help@example.com');
+    expect(mime).toContain('Subject: =?UTF-8?B?');
+    expect(mime).toContain('Content-Type: text/html; charset=UTF-8');
+  });
+
+  it('preserves input order for individual sends and classifies quota failures as retryable', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'first' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        error: { message: 'Too many requests', errors: [{ reason: 'userRateLimitExceeded' }] },
+      }), { status: 403 }));
+    const provider = new GmailApiProvider(config, tokenSource, fetcher);
+    expect(await provider.sendMany([msg('a@b.com'), msg('c@d.com')])).toEqual([
+      { ok: true, id: 'first' },
+      { ok: false, permanent: false, error: 'gmail-api (403): Too many requests' },
+    ]);
+  });
+
+  it('classifies invalid requests as permanent and rejects header injection without sending', async () => {
+    expect(isPermanentGmailApiError(400)).toBe(true);
+    expect(isPermanentGmailApiError(403, 'rateLimitExceeded')).toBe(false);
+    expect(isPermanentGmailApiError(429)).toBe(false);
+    const fetcher = vi.fn<typeof fetch>();
+    const provider = new GmailApiProvider(config, tokenSource, fetcher);
+    expect(await provider.send(msg('a@b.com\r\nBcc: victim@example.com'))).toMatchObject({ ok: false, permanent: true });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('requires sender OAuth credentials and an email sender address', () => {
+    expect(() => new GmailApiProvider({ ...config, refreshToken: '' }, tokenSource)).toThrow(/GMAIL_CLIENT_ID/);
+    expect(() => new GmailApiProvider({ ...config, senderEmail: 'invalid' }, tokenSource)).toThrow(/GMAIL_SENDER_EMAIL/);
   });
 });
 

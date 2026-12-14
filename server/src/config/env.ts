@@ -53,7 +53,7 @@ const schema = z.object({
   // Optional default for `npm run purge-images` (days after a report is closed before its photos are deleted)
   IMAGE_RETENTION_DAYS: z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().int().positive().optional()),
 
-  EMAIL_PROVIDER: z.enum(['resend', 'nodemailer', 'console']).default('console'),
+  EMAIL_PROVIDER: z.enum(['resend', 'nodemailer', 'gmail-api', 'console']).default('console'),
   // Escape hatch for staging environments that deliberately do not send mail
   ALLOW_CONSOLE_EMAIL: bool(false),
   RESEND_API_KEY: z.string().default(''),
@@ -63,6 +63,11 @@ const schema = z.object({
   SMTP_REQUIRE_TLS: optionalStrictBool(true),
   SMTP_USER: z.string().trim().default(''),
   SMTP_PASS: z.string().default(''),
+  GMAIL_CLIENT_ID: z.string().trim().default(''),
+  GMAIL_CLIENT_SECRET: z.string().default(''),
+  GMAIL_REFRESH_TOKEN: z.string().default(''),
+  GMAIL_SENDER_EMAIL: z.string().trim().default(''),
+  GMAIL_SENDER_NAME: z.string().trim().default('CHMSU DRRMO'),
   EMAIL_FROM: z.string().default('CHMSU DRRMO <noreply@example.com>'),
   EMAIL_REPLY_TO: z.string().optional(),
   // Absolute URL of the CHMSU logo used in emails (defaults to CLIENT_URL/assets/chmsu-logo.png)
@@ -93,7 +98,7 @@ if (parsed.data.COOKIE_SAMESITE === 'none' && !parsed.data.COOKIE_SECURE) {
   throw new Error('COOKIE_SAMESITE=none requires COOKIE_SECURE=true (browsers reject insecure cross-site cookies)');
 }
 if (parsed.data.NODE_ENV === 'production' && parsed.data.EMAIL_PROVIDER === 'console' && !parsed.data.ALLOW_CONSOLE_EMAIL) {
-  throw new Error('EMAIL_PROVIDER=console would silently drop every email in production (campus alerts included). Set EMAIL_PROVIDER=resend or nodemailer, or ALLOW_CONSOLE_EMAIL=true for a staging environment that should not send mail.');
+  throw new Error('EMAIL_PROVIDER=console would silently drop every email in production (campus alerts included). Set EMAIL_PROVIDER=resend, nodemailer, or gmail-api, or ALLOW_CONSOLE_EMAIL=true for a staging environment that should not send mail.');
 }
 if (parsed.data.NODE_ENV === 'production' && !parsed.data.GOOGLE_CLIENT_ID) {
   throw new Error('GOOGLE_CLIENT_ID is required in production');

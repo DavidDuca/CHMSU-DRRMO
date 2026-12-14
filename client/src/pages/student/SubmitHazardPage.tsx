@@ -130,24 +130,20 @@ export default function SubmitHazardPage() {
             if (f.length) setPhotoError('');
           }} rules={rules} disabled={locked} error={photoError} />
 
-          <section className="space-y-3 rounded-2xl border border-brand/20 bg-brand-soft/40 p-4" aria-labelledby="ai-analysis-heading">
-            <h2 id="ai-analysis-heading" className="flex items-center gap-2 text-sm font-semibold text-ink"><Sparkles className="h-4 w-4 text-brand" aria-hidden />Analyze with AI</h2>
-            <p className="text-xs leading-relaxed text-ink-muted">
-              Optional: when you click the button, only the first selected photo is sent to Google Gemini (free tier) for suggestions. Google may use free-tier submissions to improve its services. Review and edit suggestions before submitting; AI will not fill in your location.
-            </p>
-            <Button type="button" variant="secondary" loading={analyzePhoto.isPending}
-              disabled={!photos.length || !config.data!.aiAnalysisEnabled || busy}
-              onClick={() => {
-                setAiError('');
-                setAiSuggestionsAdded(false);
-                if (photos[0]) analyzePhoto.mutate(photos[0]);
-              }}>
-              Analyze with AI
-            </Button>
-            {!config.data!.aiAnalysisEnabled && <p className="text-xs text-ink-muted">AI analysis is not configured on this server. You can still submit your report normally.</p>}
-            {aiError && <Alert kind="error" title="AI analysis failed">{aiError}</Alert>}
-            {aiSuggestionsAdded && <Alert kind="success">Suggestions were added to the title, category, and description where available. Review and edit them before submitting.</Alert>}
-          </section>
+          <Button type="button" variant="secondary" loading={analyzePhoto.isPending}
+            title="AI scans the first uploaded photo to suggest hazard details."
+            aria-description="AI scans the first uploaded photo to suggest hazard details."
+            disabled={!photos.length || !config.data!.aiAnalysisEnabled || busy}
+            onClick={() => {
+              setAiError('');
+              setAiSuggestionsAdded(false);
+              if (photos[0]) analyzePhoto.mutate(photos[0]);
+            }}>
+            <Sparkles className="h-4 w-4" aria-hidden />
+            Analyze the Hazard with AI
+          </Button>
+          {aiError && <Alert kind="error" title="AI analysis failed">{aiError}</Alert>}
+          {aiSuggestionsAdded && <Alert kind="success">Suggestions were added to the title, category, and description where available. Review and edit them before submitting.</Alert>}
 
           <TextInput label="Hazard title" required maxLength={150} placeholder="e.g. Exposed wiring near the entrance" disabled={locked} error={errors.title?.message} {...register('title')} />
           <SelectInput label="Hazard category" required disabled={locked} placeholder="Select a category" error={errors.categoryId?.message} options={(categories.data ?? []).map((c) => ({ value: c.id, label: c.name }))} {...register('categoryId')} />

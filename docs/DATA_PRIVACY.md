@@ -11,7 +11,7 @@
 | Role, verification and account status, last sign-in | Every user | MongoDB `users` | Access control |
 | Hazard report text (title, description), location, **photographs**, timestamps and browser timezone | Reporters (photos may show people) | MongoDB `hazardreports`; photo files in **Cloudinary** | Hazard verification and response |
 | Response actions, internal notes, status/severity history | Staff and reporters | MongoDB | Record of what the office did |
-| Email address and message content of each notification | Recipients | MongoDB `notifications`; delivered through **Resend or the configured SMTP relay** | Updates on reports, campus safety alerts |
+| Email address and message content of each notification | Recipients | MongoDB `notifications`; delivered through **Resend, Gmail API, or the configured SMTP relay** | Updates on reports, campus safety alerts |
 | Audit log: actor email and role, action, IP address, browser string | Users and staff | MongoDB `auditlogs` | Security and accountability |
 | Request logs (IP, path, status; cookies and authorization headers are removed) | Visitors | Render logs | Operations and security |
 
@@ -33,7 +33,7 @@ The system collects **no** location tracking, GPS, contacts, or device identifie
 | Google Gemini API (optional) | The first selected hazard photo and active category names/IDs, only when the reporter clicks **Analyze with AI** | Gemini free-tier content may be used to improve Google's services. The analysis request is stateless; users can submit without using AI. |
 | MongoDB Atlas | The whole database | Choose the cluster region deliberately |
 | Cloudinary | Photo files | URLs are unguessable but not access-controlled; treat photos as visible to anyone who has the URL |
-| Resend or configured SMTP relay | Recipient addresses and email content | Needed to deliver mail |
+| Resend, Gmail, or configured SMTP relay | Recipient addresses and email content | Needed to deliver mail; Gmail API access is granted only by the dedicated sender mailbox, never by students |
 | Render, Vercel | Application hosting and request logs | |
 
 Several of these are outside the Philippines. Have the DPO confirm the data-sharing/outsourcing arrangements and, where needed, agreements with each provider (the NPC treats these as personal information processors).

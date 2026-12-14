@@ -131,7 +131,7 @@ export interface DeliveryItem {
 }
 export interface DeliverySummary {
   /** "console" means the server only logs emails: nothing is delivered. */
-  emailProvider: 'resend' | 'nodemailer' | 'console';
+  emailProvider: 'resend' | 'nodemailer' | 'gmail-api' | 'console';
   counts: Record<'pending' | 'processing' | 'sent' | 'failed' | 'cancelled', number>;
   campaigns: { campaignId: string; type: string; reportId: string | null; createdAt: string; total: number; sent: number; failed: number; pending: number }[];
 }

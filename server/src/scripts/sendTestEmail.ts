@@ -6,12 +6,15 @@ import { renderEmail } from '../services/email/templates';
 async function main() {
   const to = process.argv[2];
   if (!to) throw new Error('Usage: npm run send-test-email --workspace server -- <recipient@example.com>');
+  const sender = env.EMAIL_PROVIDER === 'gmail-api'
+    ? `${env.GMAIL_SENDER_NAME} <${env.GMAIL_SENDER_EMAIL}>`
+    : env.EMAIL_FROM;
   const r = renderEmail(
     {
       heading: 'Test email from the CHMSU Campus Hazard Reporting System',
-      intro: 'If you can read this, your email provider, sender identity, and API key are configured correctly.',
+      intro: 'If you can read this, your email provider credentials and sender identity are configured correctly.',
       severity: 'moderate',
-      details: [['Provider', env.EMAIL_PROVIDER], ['Sender', env.EMAIL_FROM]],
+      details: [['Provider', env.EMAIL_PROVIDER], ['Sender', sender]],
       ctaLabel: 'Open the portal',
       ctaUrl: env.CLIENT_URL,
     },

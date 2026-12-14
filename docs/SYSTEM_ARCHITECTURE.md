@@ -17,7 +17,7 @@ A web application for reporting, verifying, publishing and resolving campus haza
   audit trail,             URLs + metadata          verification)       separate Render worker)
   email queue)             kept in MongoDB)                                    │
                                                                                ▼
-                                                          Resend or SMTP (Nodemailer)
+                                                  Resend, Gmail API, or SMTP (Nodemailer)
                                                                Optional
                                                           Google Gemini API
 ```
@@ -28,7 +28,7 @@ A web application for reporting, verifying, publishing and resolving campus haza
 | Backend | Node.js, Express, TypeScript, Mongoose, Zod, Helmet, Pino | Render |
 | Database | MongoDB (Atlas) | Atlas |
 | Images | Cloudinary (behind a `StorageProvider` interface) | Cloudinary |
-| Email | Resend or Nodemailer SMTP (behind an `EmailProvider` interface) | Resend or configured SMTP relay |
+| Email | Resend, Gmail API over HTTPS, or Nodemailer SMTP (behind an `EmailProvider` interface) | Resend, Gmail, or configured SMTP relay |
 | AI suggestions | Gemini 3.5 Flash-Lite; optional and called only by an explicit report-form action | Google AI Studio |
 | Sign-in | Google Identity Services (ID token verified on the server) | Google |
 
@@ -93,7 +93,7 @@ Student submits ─► Submitted ─► Under Review ─┬─► Verified ─�
 ```
 workflow action ─► domain event ─► subscriber rules ─► Notification rows (one per recipient, unique dedupeKey)
                                                               │
-                              worker: claim atomically ─► batch ≤100 ─► Resend ─► sent │ retry (backoff) │ failed
+                              worker: claim atomically ─► batch ≤100 ─► email provider ─► sent │ retry (backoff) │ failed
 ```
 * **Events, not coupling:** controllers emit events (`report.verified`, `hazard.published`, …); the notification module subscribes. Replacing or adding channels does not touch the workflow code.
 * **Rules:** the reporter is notified of each important change; DRRMO of new reports and of information provided; **every active, approved student** of a newly published hazard (once per hazard, even if withdrawn and republished), of a severity **increase** on a published hazard (configurable), and of its resolution. Unverified reports never trigger a campus alert.
