@@ -2,15 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { LocationSelect, LocationValue } from '../components/LocationSelect';
 import { ImageUploader } from '../components/ImageUploader';
 import { SeverityBadge, StatusBadge } from '../components/Badges';
+import { OwnerReportCard } from '../components/ReportList';
 import { Pagination } from '../components/Pagination';
 import { RemarksDialog } from '../pages/admin/ReportActions';
 import { QueryBoundary } from '../components/Feedback';
 import { Timeline } from '../components/Timeline';
 import { AnalyticsCharts } from '../components/AnalyticsView';
-import type { AnalyticsOverview } from '../types/api';
+import type { AnalyticsOverview, OwnerReport } from '../types/api';
 import { png } from './helpers';
 
 vi.mock('../hooks/useLookups', () => ({
@@ -118,6 +120,40 @@ describe('building analytics labels', () => {
     const chart = screen.getByRole('region', { name: 'Reports by building' });
     expect(within(chart).getByText('LSAB: 0, No code: 0')).toBeInTheDocument();
     expect(within(chart).queryByText(/Library, Science|Long Building Name/)).not.toBeInTheDocument();
+  });
+});
+
+describe('recent report locations', () => {
+  it('wraps a full building, floor, and room location instead of truncating it', () => {
+    const report: OwnerReport = {
+      id: 'report-1',
+      referenceNumber: 'HZ-2026-000001',
+      title: 'Loose ceiling panel',
+      description: 'A ceiling panel is loose.',
+      category: { id: 'category-1', name: 'Structural' },
+      building: { id: 'building-1', name: 'Science and Engineering Building With a Long Name' },
+      floor: { id: 'floor-1', name: 'Third floor north wing' },
+      room: { id: 'room-1', name: 'Room 305' },
+      severity: 'moderate',
+      status: 'submitted',
+      createdAt: '2026-12-14T00:00:00.000Z',
+      updatedAt: '2026-12-14T00:00:00.000Z',
+      submittedAt: '2026-12-14T00:00:00.000Z',
+      photos: [],
+      photosPurged: false,
+      reviewOutcome: 'none',
+      reviewReason: null,
+      publicationStatus: 'unpublished',
+      verifiedAt: null,
+      resolvedAt: null,
+      closedAt: null,
+      responsibleUnit: null,
+    };
+
+    render(<MemoryRouter><OwnerReportCard report={report} /></MemoryRouter>);
+    const location = screen.getByText('Science and Engineering Building With a Long Name › Third floor north wing › Room 305');
+    expect(location).toHaveClass('min-w-0', 'break-words');
+    expect(location).not.toHaveClass('truncate');
   });
 });
 

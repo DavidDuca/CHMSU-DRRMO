@@ -19,9 +19,9 @@ export function OwnerReportCard({ report }: { report: OwnerReport }) {
         </div>
         <div className="flex flex-wrap gap-1.5"><SeverityBadge severity={report.severity} /><StatusBadge status={report.status} outcome={report.reviewOutcome} /></div>
       </div>
-      <div className="mt-3 grid gap-1.5 text-xs text-ink-muted sm:grid-cols-2">
+      <div className="mt-3 grid min-w-0 gap-1.5 text-xs text-ink-muted sm:grid-cols-2">
         <span className="flex items-center gap-1.5"><Tag className="h-3.5 w-3.5 shrink-0" aria-hidden />{report.category?.name ?? 'Uncategorized'}</span>
-        <span className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden /><span className="truncate">{locationText(report)}</span></span>
+        <span className="flex min-w-0 items-start gap-1.5"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /><span className="min-w-0 break-words [overflow-wrap:anywhere]">{locationText(report)}</span></span>
         <span className="flex items-center gap-1.5"><CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden />Submitted {formatDateTime(report.submittedAt)}</span>
         <span className="flex items-center gap-1.5"><CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden />Updated {timeAgo(report.updatedAt)}</span>
       </div>

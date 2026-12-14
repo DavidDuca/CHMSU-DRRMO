@@ -53,30 +53,30 @@ export function PortalLayout({ portal }: { portal: 'student' | 'admin' }) {
 
   const sidebar = (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-3 px-4 pb-3 pt-4 lg:px-5 lg:pb-4 lg:pt-5">
+      <div className="portal-sidebar__brand flex shrink-0 items-center gap-3 px-4 pb-3 pt-4 lg:px-5 lg:pb-4 lg:pt-5">
         <ChmsuLogo size={40} />
         <div className="min-w-0 leading-tight">
           <p className="text-sm font-bold text-ink">CHMSU DRRMO</p>
           <p className="text-xs text-ink-muted">{portal === 'student' ? 'Student Portal' : user?.role === 'admin' ? 'Administrator Portal' : 'DRRMO Portal'}</p>
         </div>
       </div>
-      <nav aria-label={`${portal} navigation`} className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-3 py-1.5 lg:space-y-1 lg:py-2">
+      <nav aria-label={`${portal} navigation`} className="portal-sidebar__nav min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-3 py-1.5 lg:space-y-1 lg:py-2">
         {nav.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cn('flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition lg:py-2.5', isActive ? 'bg-brand text-white shadow-sm' : 'text-ink-muted hover:bg-brand-soft hover:text-brand-dark')}>
+          <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cn('portal-sidebar__nav-link flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition lg:py-2.5', isActive ? 'bg-brand text-white shadow-sm' : 'text-ink-muted hover:bg-brand-soft hover:text-brand-dark')}>
             {n.icon}
             <span className="flex-1">{n.label}</span>
             {n.label === 'Notifications' && unreadCount > 0 && <span className="rounded-full bg-accent-orange px-2 py-0.5 text-[11px] font-bold text-white" aria-label={`${unreadCount} unread`}>{unreadCount > 99 ? '99+' : unreadCount}</span>}
           </NavLink>
         ))}
       </nav>
-      <div className="shrink-0 px-3 pb-2 lg:pb-3"><InstallAppButton /></div>
-      <div className="shrink-0 border-t border-ink/10 p-3 lg:p-4">
+      <div className="portal-sidebar__install shrink-0 px-3 pb-2 lg:pb-3"><InstallAppButton /></div>
+      <div className="portal-sidebar__account shrink-0 border-t border-ink/10 p-3 lg:p-4">
         <div className="flex items-center gap-3">
           {user?.profileImage ? <img src={user.profileImage} alt="" referrerPolicy="no-referrer" className="h-9 w-9 rounded-full object-cover" /> : <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand">{user?.fullName.charAt(0)}</span>}
           <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-ink">{user?.fullName}</p><p className="truncate text-xs text-ink-muted">{user?.email}</p></div>
         </div>
-        <button onClick={() => void logout()} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-ink/15 bg-white/80 px-3 py-2 text-sm font-medium text-ink hover:bg-white lg:mt-3"><LogOut className="h-4 w-4" aria-hidden /> Sign out</button>
-        <div className="mt-3 flex items-center gap-2 text-[11px] leading-tight text-ink-muted lg:mt-4"><CcsLogo size={28} /> College of Computer Studies</div>
+        <button onClick={() => void logout()} className="portal-sidebar__sign-out mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-ink/15 bg-white/80 px-3 py-2 text-sm font-medium text-ink hover:bg-white lg:mt-3"><LogOut className="h-4 w-4" aria-hidden /> Sign out</button>
+        <div className="portal-sidebar__institution mt-3 flex items-center gap-2 text-[11px] leading-tight text-ink-muted lg:mt-4"><CcsLogo size={28} /> <span className="portal-sidebar__institution-label">College of Computer Studies</span></div>
       </div>
     </div>
   );
@@ -98,7 +98,7 @@ export function PortalLayout({ portal }: { portal: 'student' | 'admin' }) {
       </header>
 
       {open && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="mobile-nav-overlay fixed inset-0 z-50 overflow-hidden lg:hidden">
           <div className="absolute inset-0 bg-black/45 backdrop-blur-sm" onClick={() => setOpen(false)} aria-hidden />
           <aside className="glass-strong absolute inset-y-2 left-2 w-72 max-w-[85vw] overflow-hidden" aria-label="Navigation menu">
             <button onClick={() => setOpen(false)} aria-label="Close navigation menu" className="absolute right-3 top-3 rounded-lg p-1.5 text-ink-muted hover:bg-ink/5"><X className="h-5 w-5" /></button>

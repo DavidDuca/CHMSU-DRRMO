@@ -35,4 +35,17 @@
   .btn-danger { @apply bg-red-600 text-white hover:bg-red-700; }
   .btn-accent { @apply bg-accent-orange text-white hover:brightness-95; }
   .btn-sm { @apply rounded-lg px-3 py-1.5 text-xs; }
+
+  .mobile-nav-overlay { height: 100vh; height: 100dvh; }
+}
+
+@media (max-height: 700px) {
+  .portal-sidebar__brand { padding-block: 0.5rem; }
+  .portal-sidebar__nav { padding-block: 0.25rem; }
+  .portal-sidebar__nav-link { padding-block: 0.375rem; }
+  .portal-sidebar__install { padding-bottom: 0.25rem; }
+  .portal-sidebar__account { padding: 0.5rem; }
+  .portal-sidebar__sign-out { margin-top: 0.25rem; padding-block: 0.375rem; }
+  .portal-sidebar__institution { margin-top: 0.5rem; }
+  .portal-sidebar__institution-label { display: none; }
 }
