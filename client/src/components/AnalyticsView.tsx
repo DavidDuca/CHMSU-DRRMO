@@ -28,7 +28,7 @@ export function AnalyticsCharts({ data }: { data: AnalyticsOverview }) {
   const none = total === 0;
   // Only categories that actually have reports: nine empty rows would just be noise
   const catData = data.byCategory.filter((c) => c.count > 0).map((c) => ({ name: c.name, count: c.count }));
-  const bldData = data.byBuilding.map((b) => ({ name: b.name, count: b.count }));
+  const bldData = data.byBuilding.map((b) => ({ name: b.code ?? 'No code', count: b.count }));
   const statusData = data.byStatus.map((s) => ({ name: STATUS_LABEL[s.status], count: s.count }));
   const r = data.resolution;
   return (

@@ -60,7 +60,7 @@ export async function categoryDistribution(r: Range) {
 export async function buildingDistribution(r: Range) {
   const [rows, buildings] = await Promise.all([countBy('buildingId', r), Building.find().lean()]);
   const m = new Map(rows.map((x) => [String(x._id), x.count]));
-  return buildings.map((b) => ({ buildingId: String(b._id), name: b.name, count: m.get(String(b._id)) ?? 0 })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return buildings.map((b) => ({ buildingId: String(b._id), code: b.code?.trim() || null, name: b.name, count: m.get(String(b._id)) ?? 0 })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 /** Monthly submissions for the last N months (zero-filled), grouped in the configured timezone. */

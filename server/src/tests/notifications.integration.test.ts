@@ -52,10 +52,10 @@ async function mkUser(n: string, role: 'student' | 'drrmo' | 'admin' = 'student'
 }
 async function fixtures() {
   const [studentA, studentB, drrmo, admin] = await Promise.all([mkUser('alice'), mkUser('bob'), mkUser('drrmo', 'drrmo'), mkUser('admin', 'admin')]);
-  const building = await Building.create({ name: 'Building One' });
+  const building = await Building.create({ name: 'Building One', code: 'B1' });
   const floor = await Floor.create({ buildingId: building._id, name: '2nd Floor', level: 1 });
   const room = await Room.create({ buildingId: building._id, floorId: floor._id, name: 'Room 201' });
-  const building2 = await Building.create({ name: 'Building Two' });
+  const building2 = await Building.create({ name: 'Building Two', code: 'B2' });
   const category = await HazardCategory.create({ name: 'Electrical' });
   const category2 = await HazardCategory.create({ name: 'Fire Hazard' });
   const unit = await ResponsibleUnit.create({ name: 'Maintenance' });
@@ -338,7 +338,7 @@ describe.skipIf(!run)('notifications, worker and analytics (database)', () => {
       expect(o.byStatus.find((s: any) => s.status === 'resolved').count).toBe(2);
       expect(o.bySeverity.find((s: any) => s.severity === 'unrated').count).toBe(2);
       expect(o.byCategory[0]).toMatchObject({ name: 'Electrical', count: 7 }); expect(o.byCategory[1]).toMatchObject({ name: 'Fire Hazard', count: 1 });
-      expect(o.byBuilding[0]).toMatchObject({ name: 'Building One', count: 7 }); expect(o.byBuilding[1]).toMatchObject({ name: 'Building Two', count: 1 });
+      expect(o.byBuilding[0]).toMatchObject({ code: 'B1', name: 'Building One', count: 7 }); expect(o.byBuilding[1]).toMatchObject({ code: 'B2', name: 'Building Two', count: 1 });
       expect(o.monthly).toHaveLength(12);
       expect(o.monthly.reduce((a: number, m: any) => a + m.count, 0)).toBe(8);
       expect(o.monthly.filter((m: any) => m.count === 0).length).toBeGreaterThan(6); // zero-filled

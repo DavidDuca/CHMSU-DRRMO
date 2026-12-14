@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { HomeRedirect, PublicOnly, RequireApprovedStudent, RequireAuth, RequireRole } from '../routes/guards';
 import SubmitHazardPage from '../pages/student/SubmitHazardPage';
+import StudentDashboardPage from '../pages/student/DashboardPage';
 import SetupPage from '../pages/auth/SetupPage';
 import LoginPage from '../pages/auth/LoginPage';
 import { ApiClientError } from '../services/api';
@@ -17,7 +18,7 @@ const mockLookupConfig = vi.hoisted(() => ({ aiAnalysisEnabled: true }));
 vi.mock('../context/AuthContext', async (orig) => ({ ...(await orig<typeof import('../context/AuthContext')>()), useAuth: vi.fn() }));
 vi.mock('../services/endpoints', async (orig) => ({
   ...(await orig<typeof import('../services/endpoints')>()),
-  reportApi: { submit: vi.fn(), analyzePhoto: vi.fn() },
+  reportApi: { dashboard: vi.fn(), submit: vi.fn(), analyzePhoto: vi.fn() },
   authApi: { submitStudentId: vi.fn() },
 }));
 vi.mock('../hooks/useLookups', () => ({
@@ -89,6 +90,29 @@ describe('route guards', () => {
     mockAuth();
     render(<GuardedApp at="/login" />);
     expect(screen.getByText('STUDENT PORTAL')).toBeInTheDocument();
+  });
+});
+
+describe('Student dashboard layout', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAuth();
+    vi.mocked(reportApi.dashboard).mockResolvedValue({
+      counts: { total: 0, submitted: 0, under_review: 0, verified: 0, in_progress: 0, resolved: 0, closed: 0 },
+      recentReports: [],
+      campusHazards: { activeTotal: 0, bySeverity: { low: 0, moderate: 0, high: 0, critical: 0 } },
+    });
+  });
+
+  it('keeps recent reports and campus summary in shrinkable, mobile-first columns', async () => {
+    renderWithProviders(<StudentDashboardPage />);
+    const recentReports = await screen.findByRole('heading', { name: 'Recent reports' });
+    const panelGrid = recentReports.closest('section')?.parentElement;
+
+    expect(panelGrid).toHaveClass('grid-cols-1');
+    expect(panelGrid).toHaveClass('lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]');
+    expect(recentReports.closest('section')).toHaveClass('min-w-0');
+    expect(screen.getByRole('heading', { name: 'Campus hazard summary' })).toHaveClass('min-w-0');
   });
 });
 

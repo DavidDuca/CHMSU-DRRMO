@@ -149,7 +149,7 @@ export interface AnalyticsOverview {
   summary: { total: number; submitted: number; underReview: number; verified: number; inProgress: number; resolved: number; closed: number; critical: number; high: number; activePublishedHazards: number };
   bySeverity: { severity: Severity | 'unrated'; count: number }[];
   byCategory: { categoryId: string; name: string; count: number }[];
-  byBuilding: { buildingId: string; name: string; count: number }[];
+  byBuilding: { buildingId: string; code: string | null; name: string; count: number }[];
   byStatus: { status: ReportStatus; count: number }[];
   monthly: { month: string; count: number }[];
   resolution: {

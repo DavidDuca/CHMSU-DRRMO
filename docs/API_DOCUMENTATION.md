@@ -267,7 +267,7 @@ Everything below in one call: `{ summary, bySeverity, byCategory, byBuilding, by
 `[{ categoryId, name, count }]`, highest first.
 
 ### `GET /api/v1/analytics/buildings`
-`[{ buildingId, name, count }]`, highest first.
+`[{ buildingId, code, name, count }]`, highest first. `code` is the building short code or `null` if none is configured. The admin analytics chart labels bars with the short code.
 
 ### `GET /api/v1/analytics/status`
 `[{ status, count }]` for all six statuses.

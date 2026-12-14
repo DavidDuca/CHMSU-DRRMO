@@ -11,7 +11,7 @@ const SEV_BORDER: Record<Severity | 'none', string> = { low: 'border-l-sev-low',
 /** Student's own report card (My Reports + dashboard). */
 export function OwnerReportCard({ report }: { report: OwnerReport }) {
   return (
-    <Link to={`/student/reports/${report.id}`} className={cn('glass block border-l-4 p-4 transition hover:-translate-y-0.5 hover:bg-white/95', SEV_BORDER[report.severity ?? 'none'])}>
+    <Link to={`/student/reports/${report.id}`} className={cn('glass block min-w-0 border-l-4 p-4 transition hover:-translate-y-0.5 hover:bg-white/95', SEV_BORDER[report.severity ?? 'none'])}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-mono text-xs text-ink-muted">{report.referenceNumber}</p>

@@ -9,6 +9,8 @@ import { Pagination } from '../components/Pagination';
 import { RemarksDialog } from '../pages/admin/ReportActions';
 import { QueryBoundary } from '../components/Feedback';
 import { Timeline } from '../components/Timeline';
+import { AnalyticsCharts } from '../components/AnalyticsView';
+import type { AnalyticsOverview } from '../types/api';
 import { png } from './helpers';
 
 vi.mock('../hooks/useLookups', () => ({
@@ -94,6 +96,28 @@ describe('badges', () => {
     render(<><StatusBadge status="closed" outcome="rejected" /><StatusBadge status="closed" outcome="none" /></>);
     expect(screen.getByText('Rejected')).toBeInTheDocument();
     expect(screen.getByText('Closed')).toBeInTheDocument();
+  });
+});
+
+describe('building analytics labels', () => {
+  it('uses building short codes instead of full names in the chart summary', () => {
+    const data: AnalyticsOverview = {
+      summary: { total: 0, submitted: 0, underReview: 0, verified: 0, inProgress: 0, resolved: 0, closed: 0, critical: 0, high: 0, activePublishedHazards: 0 },
+      bySeverity: [],
+      byCategory: [],
+      byBuilding: [
+        { buildingId: 'b1', code: 'LSAB', name: 'Library, Science, and Art Building', count: 0 },
+        { buildingId: 'b2', code: null, name: 'Long Building Name Without a Short Code', count: 0 },
+      ],
+      byStatus: [],
+      monthly: [],
+      resolution: { resolvedCount: 0, averageHours: null, medianHours: null, fastestHours: null, slowestHours: null, buckets: [], bySeverity: [] },
+    };
+
+    render(<AnalyticsCharts data={data} />);
+    const chart = screen.getByRole('region', { name: 'Reports by building' });
+    expect(within(chart).getByText('LSAB: 0, No code: 0')).toBeInTheDocument();
+    expect(within(chart).queryByText(/Library, Science|Long Building Name/)).not.toBeInTheDocument();
   });
 });
 

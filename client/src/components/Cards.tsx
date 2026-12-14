@@ -19,9 +19,9 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-2">
-      <h2 className="text-base font-semibold text-ink">{children}</h2>
-      {action}
+    <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <h2 className="min-w-0 break-words text-base font-semibold text-ink">{children}</h2>
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
